@@ -14,6 +14,7 @@ import {
   simulatedPlotWatermarkSvg,
 } from "../web/watermark.js";
 import { VirtualDps150, fitCapacitance, fitResistance } from "../web/dps150.js";
+import { BrowserWorkerLockInTransport } from "../web/lockin-transport.js";
 
 function pixelRmsAcrossFrames(frames, x, y, width = VIRTUAL_WIDTH) {
   const idx = y * width + x;
@@ -224,3 +225,62 @@ test("Simulated watermark helpers stamp canvases and SVG plots non-destructively
   assert.equal(isSimulatedLockInState({ simulated: true, source: "k2401" }), true);
   assert.equal(isSimulatedLockInState({ source: "k2401" }), false);
 });
+
+test("BrowserWorkerLockInTransport workflow returns promptly on zero current so Continue and Cancel work", async () => {
+  const transport = new BrowserWorkerLockInTransport({ dps150: { tag: "DPS-150" } });
+  let coldStarted = false;
+  let lockinStarted = false;
+  transport.device = {
+    port: "BLE:DPS-150",
+    identity: "FNIRSI DPS-150",
+    simulated: false,
+    configure: async () => {},
+    output: async () => {},
+    setVoltage: async (v) => [v, 0.001],
+    measure: async () => [3.3, 0],
+    releaseLocal: async () => {},
+    close: async () => {},
+  };
+  transport.state.connected = true;
+  transport.state.source = "dps150";
+  transport._runElectrical = async () => {
+    transport.state.state = "electrical";
+    transport.state.measuredVoltage = 3.3;
+    transport.state.measuredCurrent = 0;
+    transport._emit();
+  };
+  transport._runCold = async () => { coldStarted = true; };
+  transport._startLockIn = async () => { lockinStarted = true; return transport.state; };
+
+  const waitForState = (target, timeoutMs = 1000) => new Promise((resolve, reject) => {
+    if (transport.state.state === target) return resolve(transport.state);
+    const timer = setTimeout(() => { unsub(); reject(new Error(`Timed out waiting for ${target}, got ${transport.state.state}`)); }, timeoutMs);
+    const unsub = transport.subscribe((s) => {
+      if (s.state === target) {
+        clearTimeout(timer);
+        unsub();
+        resolve(s);
+      }
+    });
+  });
+
+  // 1. Cancel path: command("workflow") must return immediately before confirmation.
+  await transport.command("workflow", { source: "dps150", voltage: 3.3, current: 0.05, frequency: 0.5, cycles: 5, cooldown: 0 });
+  const awaiting = await waitForState("awaiting-current");
+  assert.ok(awaiting.continueToken, "expected continueToken while awaiting-current");
+  await transport.command("cancel");
+  assert.equal(transport.state.state, "cancelled");
+  assert.equal(transport.state.continueToken, null);
+  assert.equal(coldStarted, false);
+
+  // 2. Continue path: command("continue") resolves the prompt and advances into cold + lock-in.
+  await transport.command("workflow", { source: "dps150", voltage: 3.3, current: 0.05, frequency: 0.5, cycles: 5, cooldown: 0 });
+  const awaiting2 = await waitForState("awaiting-current");
+  assert.ok(awaiting2.continueToken);
+  await transport.command("continue", { token: awaiting2.continueToken });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(coldStarted, true);
+  assert.equal(lockinStarted, true);
+  transport.dispose();
+});
+

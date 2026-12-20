@@ -1103,9 +1103,34 @@ $("bridge-browser-note-dismiss")?.addEventListener("click", () => {
 });
 $("launch-bridge")?.addEventListener("click", async () => {
   const btn = $("launch-bridge");
+  const hint = $("bridge-launch-hint");
   btn.disabled = true;
   btn.textContent = "Launching...";
+  if (hint) { hint.hidden = true; hint.textContent = ""; }
   status("Launching local bridge...");
+
+  const connectIfReady = async () => {
+    const probe = await reprobeBackend(1000);
+    if (!probe?.compatible) return false;
+    backend = true;
+    backendMismatch = false;
+    document.body.dataset.backend = "present";
+    window.fireflyBackend = true;
+    syncTransportAvailability();
+    if (!running) {
+      $("transport").value = "native";
+      transportNote();
+    }
+    controls();
+    status("Local bridge connected");
+    btn.disabled = false;
+    btn.textContent = "2. Launch Bridge";
+    return true;
+  };
+
+  // If the user already started firefly-bridge manually, connect immediately.
+  if (await connectIfReady()) return;
+
   // Trigger custom URI handler without navigating away from the app
   const link = document.createElement("a");
   link.href = "firefly://start";
@@ -1116,27 +1141,16 @@ $("launch-bridge")?.addEventListener("click", async () => {
 
   for (let attempt = 0; attempt < 20; attempt++) {
     await delay(500);
-    const probe = await reprobeBackend(1000);
-    if (probe?.compatible) {
-      backend = true;
-      backendMismatch = false;
-      document.body.dataset.backend = "present";
-      window.fireflyBackend = true;
-      syncTransportAvailability();
-      if (!running) {
-        $("transport").value = "native";
-        transportNote();
-      }
-      controls();
-      status("Local bridge connected");
-      btn.disabled = false;
-      btn.textContent = "Launch Bridge";
-      return;
-    }
+    if (await connectIfReady()) return;
   }
   btn.disabled = false;
-  btn.textContent = "Launch Bridge";
-  status("Local bridge not detected — download & run it once to register firefly://");
+  btn.textContent = "2. Launch Bridge";
+  const msg = "Bridge didn't respond. First time? Download firefly-bridge and run it once to register firefly://, then click Launch Bridge again (or keep it running).";
+  if (hint) {
+    hint.textContent = msg;
+    hint.hidden = false;
+  }
+  status(msg);
 });
 backendAvailable.then((present) => { backend = present; syncTransportAvailability(); controls(); });
 backendStatus.then((state) => {

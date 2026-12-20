@@ -479,21 +479,30 @@ async function applyState(incoming = null) {
       if (state.saved && restoredDirectory !== state.runDirectory && document.body.dataset.demo !== "true") {
         restoredDirectory = state.runDirectory;
         previewFrame = null;
-        // Runs saved before source selection existed were all made with the Keithley 2401 SMU.
-        const savedSource = state.settings.source || "k2401";
-        if (SOURCE_PROFILES[savedSource]) $("li-source").value = savedSource;
-        for (const [id, value] of Object.entries({
-          "li-current": state.settings.current*1000, "li-voltage": state.settings.voltage,
-          "li-frequency": state.settings.frequency, "li-cycles": state.settings.cycles,
-          "li-cooldown": state.settings.cooldown,
-        })) $(id).value = value;
-        applySource();
-        $("li-infinite").checked = state.settings.infinite === true;
-        if (state.settings.sample) { $("li-sample").value = state.settings.sample; }
-        $("li-post-shutter").checked = state.settings.postShutter !== false;
-        $("li-use-gain").checked = state.settings.useGain === true;
-        $("li-frequency").dispatchEvent(new Event("input"));
-        $("li-cooldown").dispatchEvent(new Event("input"));
+        // Preserve user's saved localStorage excitation settings during initial example autoload.
+        const preserveUserSettings = !initialRestoreDone && hasStoredLockinSettings();
+        if (!preserveUserSettings) {
+          restoringSavedState = true;
+          try {
+            // Runs saved before source selection existed were all made with the Keithley 2401 SMU.
+            const savedSource = state.settings.source || "k2401";
+            if (SOURCE_PROFILES[savedSource]) $("li-source").value = savedSource;
+            for (const [id, value] of Object.entries({
+              "li-current": state.settings.current*1000, "li-voltage": state.settings.voltage,
+              "li-frequency": state.settings.frequency, "li-cycles": state.settings.cycles,
+              "li-cooldown": state.settings.cooldown,
+            })) $(id).value = value;
+            applySource();
+            $("li-infinite").checked = state.settings.infinite === true;
+            if (state.settings.sample) { $("li-sample").value = state.settings.sample; }
+            $("li-post-shutter").checked = state.settings.postShutter !== false;
+            $("li-use-gain").checked = state.settings.useGain === true;
+            $("li-frequency").dispatchEvent(new Event("input"));
+            $("li-cooldown").dispatchEvent(new Event("input"));
+          } finally {
+            restoringSavedState = false;
+          }
+        }
         $("li-save-label").value = state.evaluation?.label || "";
         restoreView(state.evaluation?.view || {}, !initialRestoreDone);
         initialRestoreDone = true;
@@ -731,14 +740,6 @@ function setRoi(rectangle) {
   roiPresent.visibility = true;
   writeRoi("visibility", rectangle);
   updateRoiControls();
-  try {
-    const saved = localStorage.getItem("irlit.stopCamera");
-    if (saved !== null) $("li-stop-camera").checked = saved === "true";
-  } catch (error) { console.warn("Cannot restore camera stop preference:", error); }
-  $("li-stop-camera").addEventListener("change", () => {
-    try { localStorage.setItem("irlit.stopCamera", String($("li-stop-camera").checked)); }
-    catch (error) { console.warn("Cannot save camera stop preference:", error); }
-  });
   roi();
   drawOverlay();
 }
@@ -1150,11 +1151,13 @@ for (const [id, endpoint] of [["li-workflow", "workflow"], ["li-continue", "cont
 }
 $("li-source").addEventListener("change", () => {
   applySource();
+  saveLockinSettings();
   controls();
   probeSelectedSource({ showMissingError: true });
 });
 $("li-transport-mode").addEventListener("change", () => {
   applyTransportUi();
+  saveLockinSettings();
   controls();
   revision = -1;
   applyState().catch(() => {});
@@ -1171,9 +1174,121 @@ $("li-ws-url").addEventListener("input", () => {
     try { localStorage.setItem(WS_BRIDGE_STORAGE_KEY, val); } catch { /* ignore */ }
   }
   applyTransportUi();
+  saveLockinSettings();
 });
-$("li-voltage").addEventListener("change", applySource);
+const LOCKIN_SETTINGS_STORAGE_KEY = "firefly.lockinSettings";
+let restoringSavedState = false;
+
+function hasStoredLockinSettings() {
+  try {
+    return Boolean(localStorage.getItem(LOCKIN_SETTINGS_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function hasQueryWsOverride() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get("ws") || params.get("bridge"));
+  } catch {
+    return false;
+  }
+}
+
+function saveLockinSettings() {
+  if (restoringSavedState || document.body.dataset.demo === "true") return;
+  try {
+    const snapshot = {
+      source: $("li-source").value,
+      transportMode: $("li-transport-mode").value,
+      wsUrl: $("li-ws-url").value.trim(),
+      voltage: Number($("li-voltage").value),
+      current: Number($("li-current").value),
+      frequency: Number($("li-frequency").value),
+      cycles: Number($("li-cycles").value),
+      cooldown: Number($("li-cooldown").value),
+      checkMode: $("li-check-mode").value,
+      saveMode: $("li-save-mode").value,
+      sample: $("li-sample").value,
+      infinite: $("li-infinite").checked,
+      postShutter: $("li-post-shutter").checked,
+      stopCamera: $("li-stop-camera").checked,
+      captureOnset: $("li-onset").checked,
+      useGain: $("li-use-gain").checked,
+    };
+    localStorage.setItem(LOCKIN_SETTINGS_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch (error) {
+    console.warn("Cannot save lock-in settings:", error);
+  }
+}
+
+function restoreLockinSettings() {
+  let saved = null;
+  try {
+    const raw = localStorage.getItem(LOCKIN_SETTINGS_STORAGE_KEY);
+    if (raw) saved = JSON.parse(raw);
+  } catch (error) {
+    console.warn("Cannot restore lock-in settings:", error);
+  }
+  if (!saved || typeof saved !== "object") {
+    try {
+      const stopCam = localStorage.getItem("irlit.stopCamera");
+      if (stopCam !== null) $("li-stop-camera").checked = stopCam === "true";
+      const legacySample = localStorage.getItem("irlit.sample");
+      if (legacySample) $("li-sample").value = legacySample;
+      const legacySaveMode = localStorage.getItem("irlit.saveMode");
+      if (legacySaveMode && [...$("li-save-mode").options].some(opt => opt.value === legacySaveMode)) {
+        $("li-save-mode").value = legacySaveMode;
+      }
+      const legacyCheckMode = localStorage.getItem("firefly-check-mode");
+      if (["spot", "curve"].includes(legacyCheckMode) && !(legacyCheckMode === "curve" && sourceProfile().fixedVoltage)) {
+        $("li-check-mode").value = legacyCheckMode;
+      }
+    } catch { /* ignore */ }
+    return;
+  }
+
+  if (typeof saved.source === "string" && [...$("li-source").options].some(opt => opt.value === saved.source)) {
+    $("li-source").value = saved.source;
+  }
+  // Apply source profile bounds first so restored voltage/current/frequency aren't clamped against the wrong instrument.
+  applySource();
+
+  if (!hasQueryWsOverride()) {
+    if (typeof saved.wsUrl === "string" && saved.wsUrl) {
+      $("li-ws-url").value = saved.wsUrl;
+    }
+    if (typeof saved.transportMode === "string") {
+      const opt = [...$("li-transport-mode").options].find(o => o.value === saved.transportMode && !o.disabled);
+      if (opt) $("li-transport-mode").value = saved.transportMode;
+    }
+  }
+  if (Number.isFinite(saved.voltage)) $("li-voltage").value = saved.voltage;
+  if (Number.isFinite(saved.current)) $("li-current").value = saved.current;
+  if (Number.isFinite(saved.frequency) && saved.frequency > 0) $("li-frequency").value = saved.frequency;
+  if (Number.isFinite(saved.cycles) && saved.cycles >= 1) $("li-cycles").value = saved.cycles;
+  if (Number.isFinite(saved.cooldown) && saved.cooldown >= 0) $("li-cooldown").value = saved.cooldown;
+  if (["spot", "curve"].includes(saved.checkMode) && !(saved.checkMode === "curve" && sourceProfile().fixedVoltage)) {
+    $("li-check-mode").value = saved.checkMode;
+  }
+  if (typeof saved.saveMode === "string" && [...$("li-save-mode").options].some(opt => opt.value === saved.saveMode)) {
+    $("li-save-mode").value = saved.saveMode;
+  }
+  if (typeof saved.sample === "string") $("li-sample").value = saved.sample;
+  if (typeof saved.infinite === "boolean") $("li-infinite").checked = saved.infinite;
+  if (typeof saved.postShutter === "boolean") $("li-post-shutter").checked = saved.postShutter;
+  if (typeof saved.stopCamera === "boolean") $("li-stop-camera").checked = saved.stopCamera;
+  if (typeof saved.captureOnset === "boolean") $("li-onset").checked = saved.captureOnset;
+  if (typeof saved.useGain === "boolean") $("li-use-gain").checked = saved.useGain;
+}
+
+$("li-voltage").addEventListener("change", () => {
+  applySource();
+  saveLockinSettings();
+});
 initBrowserTransportDefaults();
+restoreLockinSettings();
 applySource();
 $("li-auto-roi").addEventListener("click", () => {
   const region = state.hotspots?.[0];
@@ -1228,17 +1343,30 @@ function updateDuration() {
 for (const id of ["li-frequency", "li-cycles", "li-infinite"]) $(id).addEventListener("input", () => {
   updateFrequency();
   updateDuration();
+  saveLockinSettings();
   controls();
 });
+for (const id of ["li-voltage", "li-current", "li-cooldown"]) {
+  $(id).addEventListener("input", saveLockinSettings);
+  $(id).addEventListener("change", saveLockinSettings);
+}
+for (const id of ["li-post-shutter", "li-stop-camera", "li-use-gain"]) {
+  $(id).addEventListener("change", () => {
+    if (id === "li-stop-camera") {
+      try { localStorage.setItem("irlit.stopCamera", String($("li-stop-camera").checked)); } catch { /* ignore */ }
+    }
+    saveLockinSettings();
+  });
+}
 updateDuration();
-try { $("li-sample").value = localStorage.getItem("irlit.sample") || ""; } catch (error) { console.warn("Cannot restore sample name", error); }
 $("li-sample").addEventListener("input", () => {
   try { localStorage.setItem("irlit.sample", $("li-sample").value); } catch (error) { console.warn("Cannot save sample name", error); }
+  saveLockinSettings();
 });
-try { $("li-save-mode").value = localStorage.getItem("irlit.saveMode") || "daily"; } catch (error) { console.warn("Cannot restore save mode", error); }
 if (!$("li-save-mode").value) $("li-save-mode").value = "daily";
 $("li-save-mode").addEventListener("change", () => {
   try { localStorage.setItem("irlit.saveMode", $("li-save-mode").value); } catch (error) { console.warn("Cannot save save mode", error); }
+  saveLockinSettings();
 });
 for (const id of ["palette", "rotation"]) $(id).addEventListener("change", render);
 for (const id of ["li-roi-x", "li-roi-y", "li-roi-w", "li-roi-h"]) $(id).addEventListener("input", () => {
@@ -1425,20 +1553,14 @@ $("li-check-mode").addEventListener("change", () => {
     $("li-error").hidden = false;
     $("li-error").textContent = `Cannot save electrical check preference: ${error.message}`;
   }
+  saveLockinSettings();
   controls();
 });
 $("li-onset").addEventListener("change", () => {
   if ($("li-onset").checked && $("li-manual-steps")) $("li-manual-steps").open = true;
+  saveLockinSettings();
   controls();
 });
-
-try {
-  const mode = localStorage.getItem("firefly-check-mode");
-  if (["spot", "curve"].includes(mode) && !(mode === "curve" && sourceProfile().fixedVoltage)) $("li-check-mode").value = mode;
-} catch (error) {
-  $("li-error").hidden = false;
-  $("li-error").textContent = `Cannot restore electrical check preference: ${error.message}`;
-}
 
 async function picoRequest(path, data) {
   const response = await fetch(`/api/pico/${path}`, data === undefined

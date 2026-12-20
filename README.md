@@ -10,7 +10,7 @@ Lock In Thermography in your browser. After the idea was first presented to the 
   <img src="docs/guide/t2s-plus-camera.webp" alt="InfiRay T2S+ 256x192 USB-C Macro Thermal Camera" width="240" />
 </p>
 
-I bought one of these smartphone USB-C thermal cameras 2 years ago. With the help of the very talented people cited above, some physics knowledge, and a lot of vibe coding, I was able to build my own lock-in thermography system. Usually these systems cost large six-figure sums of money. In this repo you get it for less than 500 money units (with, of course, somewhat limited thermal and spatial resolution).
+I bought one of these smartphone USB-C thermal cameras 2 years ago. With the help of the very talented people cited below [1], some physics knowledge, and a lot of vibe coding, I was able to build my own lock-in thermography system. Usually these systems cost large six-figure sums of money. In this repo you get it for less than 500 money units (with, of course, somewhat limited thermal and spatial resolution).
 
 The original app for this camera was banned from the Play Store—but as the camera behaves a bit like a normal webcam, you can get away with a pure browser implementation. You can unlock full thermal resolution and convenience with an optional agent you run alongside on your OS. Without it, it's still possible to connect to serial- and Bluetooth-based power supplies.
 
@@ -26,7 +26,7 @@ To use it, you need one of these cameras and a programmable power supply (you ca
 - **Watch Video (DE, WebM):** [Play in browser (`infrared.venti.blue`)](https://infrared.venti.blue/39c3/39c3-irlit-talk-de.webm) · [Repository file (`docs/39c3/39c3-irlit-talk-de.webm`)](docs/39c3/39c3-irlit-talk-de.webm)
 - **Slides (PDF):** [Find Hot Devices for Cheap — 39C3 Lightning Talk (`docs/39c3/find-hot-devices-for-cheap-39c3-lightning-talk.pdf`)](docs/39c3/find-hot-devices-for-cheap-39c3-lightning-talk.pdf)
 
-Firefly is a derived from [smicbee/IRLIT-Py-Thermal](https://github.com/smicbee/IRLIT-Py-Thermal), retaining upstream T2L/T2S+ and T3S camera driver attributions (Christoph Mair, DiminDDL, Angel-1024).
+[1] Firefly is derived from [smicbee/IRLIT-Py-Thermal](https://github.com/smicbee/IRLIT-Py-Thermal), retaining upstream T2L/T2S+ and T3S camera driver attributions (Christoph Mair, DiminDDL, Angel-1024).
 
 # More Text
 

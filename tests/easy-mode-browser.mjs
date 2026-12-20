@@ -583,6 +583,29 @@ try {
   await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: injection.identifier });
   await evaluate("clearInterval(window.fakeCameraTimer)");
 
+  // Verify lock-in settings persist in localStorage across reload.
+  await navigate(`${staticBase}/index.html?settings-save&nobridge=1`);
+  await click("mode-advanced");
+  await waitFor('document.getElementById("li-source") !== null && window.lockinDiagnostics?.saved === true');
+  await evaluate(`(() => {
+    const set = (id, val, ev = "change") => {
+      const el = document.getElementById(id);
+      el.value = val;
+      el.dispatchEvent(new Event(ev, { bubbles: true }));
+    };
+    set("li-source", "dps150", "change");
+    set("li-voltage", "5.5", "change");
+    set("li-current", "250", "change");
+    set("li-cycles", "15", "input");
+  })()`);
+  await navigate(`${staticBase}/index.html?settings-restore&nobridge=1`);
+  await click("mode-advanced");
+  await waitFor('document.getElementById("li-source") !== null && window.lockinDiagnostics?.saved === true');
+  assert.equal(await evaluate('document.getElementById("li-source").value'), "dps150", "Excitation source should persist");
+  assert.equal(await evaluate('Number(document.getElementById("li-voltage").value)'), 5.5, "Voltage should persist");
+  assert.equal(await evaluate('Number(document.getElementById("li-current").value)'), 250, "Current limit should persist");
+  assert.equal(await evaluate('Number(document.getElementById("li-cycles").value)'), 15, "Integration cycles should persist");
+
   mismatchedBackend = true;
   await navigate(`${staticBase}/index.html?mismatch`);
   await waitFor('document.getElementById("backend-note").textContent.includes("Version mismatch")');

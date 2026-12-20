@@ -1035,6 +1035,7 @@ export class BrowserWorkerLockInTransport {
   }
 
   async _startWorkflow(settings) {
+    this._cancelActiveRun();
     Object.assign(this.state, {
       workflow: true,
       saved: false,
@@ -1044,33 +1045,67 @@ export class BrowserWorkerLockInTransport {
       cyclesDone: 0,
       samples: 0,
       progress: 0,
+      continueToken: null,
     });
-    try {
-      if (!this.state.connected || this.state.source !== settings.source) {
-        this.state.stage = "connect";
+    if (!this.state.connected || this.state.source !== settings.source) {
+      this.state.stage = "connect";
+      try {
         await this._connectSource(settings);
+      } catch (error) {
+        this.state.workflow = false;
+        await this.device?.releaseLocal?.().catch(() => {});
+        throw error;
       }
+    }
+    const abort = new AbortController();
+    this.runAbort = abort;
+    // Run asynchronously so command("workflow") returns promptly, keeping Continue/Cancel/Abort enabled.
+    this._executeWorkflowPipeline(settings, abort).catch((error) => {
+      if (abort.signal.aborted) return;
+      Object.assign(this.state, {
+        state: "error",
+        output: "OFF",
+        workflow: false,
+        continueToken: null,
+        error: error.message,
+      });
+      this._emit();
+    });
+    return this._emit();
+  }
+
+  async _executeWorkflowPipeline(settings, abort) {
+    try {
+      if (abort.signal.aborted) return;
       this.state.stage = "electrical";
       await this._runElectrical(settings);
+      if (abort.signal.aborted) return;
       if (Math.abs(this.state.measuredCurrent || 0) < 5e-4) {
         const token = `confirm-${Date.now()}`;
         this.state.state = "awaiting-current";
         this.state.continueToken = token;
         this._emit();
         const proceed = await new Promise((resolve) => { this.continueResolver = resolve; });
-        if (!proceed) {
+        if (!proceed || abort.signal.aborted) {
+          this.state.workflow = false;
+          this.state.continueToken = null;
           await this.device?.releaseLocal?.().catch(() => {});
-          return this.state;
+          return;
         }
       }
+      if (abort.signal.aborted) return;
       this.state.stage = "cold";
       await this._runCold(settings);
+      if (abort.signal.aborted) return;
       this.state.stage = "lockin";
-      return await this._startLockIn(settings);
+      await this._startLockIn(settings);
     } catch (error) {
       this.state.workflow = false;
+      this.state.continueToken = null;
       await this.device?.releaseLocal?.().catch(() => {});
       throw error;
+    } finally {
+      if (this.runAbort === abort) this.runAbort = null;
     }
   }
 
