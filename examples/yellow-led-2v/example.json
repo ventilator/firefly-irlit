@@ -1,0 +1,65 @@
+{
+  "schema": "firefly-overlay-example/1",
+  "id": "lockin-20261219-141534-031049",
+  "label": "Yellow LED with series resistor (knee) - 2.0 V / 3.74 mW / 0.1 Hz / 100 s",
+  "default": false,
+  "bands": [
+    "cold",
+    "delta",
+    "amplitude",
+    "phase",
+    "inphase",
+    "quadrature",
+    "noise",
+    "snr",
+    "drift"
+  ],
+  "units": {
+    "cold": "ADC",
+    "delta": "ADC",
+    "amplitude": "ADC",
+    "phase": "degrees",
+    "inphase": "ADC",
+    "quadrature": "ADC",
+    "noise": "ADC",
+    "snr": "1",
+    "drift": "ADC/s"
+  },
+  "summary": {
+    "state": "complete",
+    "elapsed": 100.0,
+    "samples": 2508,
+    "rawShape": [
+      2508,
+      192,
+      256
+    ],
+    "rawDtype": "<u2",
+    "units": "raw ADC; phase in degrees",
+    "phaseConvention": "y=DC+drift*t+A*sin(2*pi*f*t-lag); positive lag follows heating",
+    "timing": "host monotonic receive timestamps, not exposure hardware sync",
+    "settings": {
+      "current": 0.1,
+      "voltage": 2.0,
+      "frequency": 0.1,
+      "cycles": 10,
+      "cooldown": 10.0,
+      "infinite": false,
+      "postShutter": true,
+      "useGain": false,
+      "stopCamera": true,
+      "captureOnset": false,
+      "quality": "fast",
+      "sample": "Yellow LED with series resistor",
+      "saveMode": "daily",
+      "excitation": "voltage-setpoint",
+      "source": "dps150"
+    }
+  },
+  "provenance": {
+    "repository": "https://github.com/smicbee/IRLIT-Py-Thermal",
+    "session": "lockin-20261219-141534-031049",
+    "note": "Result maps only; float32 as served by the web API. No raw frames or traces."
+  },
+  "sha256": "2cf2c29dd85bb0cf895e09f0a68d63c3ddfbfdfdf5ee2266e65807f7e7b27050"
+}

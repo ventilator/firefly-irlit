@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IRLIT | Overnight monitor</title>
+<style>
+body{font:18px system-ui;background:#101723;color:#edf2ff;max-width:850px;margin:3rem auto;padding:1rem}
+h1{font-size:1.8rem}dl{display:grid;grid-template-columns:1fr 1fr;gap:1rem}dd{margin:0;font-variant-numeric:tabular-nums}
+section{padding:1.5rem;border:1px solid #567;border-radius:1rem}
+#error{color:#ffb7b7;white-space:pre-wrap}
+</style>
+<h1>Overnight sensitivity study</h1>
+<p>This monitor only reads status. It deliberately sends <strong>no watchdog heartbeat</strong>:
+the experiment runner must remain responsive to keep excitation enabled.</p>
+<section>
+<dl>
+<dt>State</dt><dd id="state">Connecting...</dd>
+<dt>SMU output</dt><dd id="output">Unknown</dd>
+<dt>Frequency</dt><dd id="frequency">—</dd>
+<dt>Integration elapsed</dt><dd id="elapsed">—</dd>
+<dt>Measured ON power</dt><dd id="power">—</dd>
+<dt>Measured ON current</dt><dd id="current">—</dd>
+<dt>Frames saved</dt><dd id="samples">—</dd>
+<dt>Recording</dt><dd id="recording">—</dd>
+</dl>
+<p id="error" role="alert"></p>
+</section>
+<p>Keep the camera and PCB stationary. Do not open the acquisition application or load a saved
+example during the study. Raw files and the progressive report are written under
+<code>output\lockin-sensitivity-*</code>. The camera stays warm between trials and stops at final cleanup.</p>
+<script type="module">
+const $=id=>document.getElementById(id);
+const fixed=(value,digits=2)=>Number.isFinite(value)?value.toFixed(digits):"—";
+async function poll(){
+  try{
+    const response=await fetch("/api/lockin/status",{cache:"no-store"});
+    if(!response.ok)throw new Error(`Status request failed (${response.status})`);
+    const status=await response.json();
+    $("state").textContent=status.state;
+    $("output").textContent=status.output;
+    $("frequency").textContent=`${fixed(status.settings?.frequency,2)} Hz`;
+    $("elapsed").textContent=`${fixed(status.elapsed,0)} s`;
+    $("power").textContent=Number.isFinite(status.measuredPower)?`${fixed(status.measuredPower*1000,4)} mW`:"—";
+    $("current").textContent=Number.isFinite(status.measuredCurrent)?`${fixed(status.measuredCurrent*1000,4)} mA`:"—";
+    $("samples").textContent=status.samples??0;
+    $("recording").textContent=status.runDirectory??"—";
+    $("error").textContent=status.error??"";
+  }catch(error){$("error").textContent=`Monitor disconnected: ${error.message}. Verify the SMU output if acquisition is interrupted.`;}
+  setTimeout(poll,2000);
+}
+poll();
+</script>
+</html>

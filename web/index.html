@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Firefly | Thermal live view</title>
+  <link rel="icon" type="image/png" href="assets/firefly-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="branding.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="mode.js"></script>
+  <script type="module" src="recorded-panel.js"></script>
+  <script type="module" src="viewport-fit.js"></script>
+  <script type="module" src="image-view.js"></script>
+</head>
+<body data-mode="easy">
+  <header><div class="brand"><img class="brand-icon" src="assets/firefly-icon.png" alt="" width="44" height="44"><div class="brand-copy"><div class="brand-name">Firefly <small class="brand-version" aria-label="Application version"></small></div><p class="brand-description">Record thermal images from T2+ cameras, optionally with lock-in thermography.</p></div></div><nav id="mode-tabs" class="mode-tabs" role="tablist" aria-label="Interface mode"><button id="mode-easy" role="tab" aria-selected="true" aria-controls="workspace">Easy</button><button id="mode-advanced" role="tab" aria-selected="false" aria-controls="workspace" tabindex="-1" title="Lock-in thermography, power supplies and full camera settings">Advanced</button></nav> <button id="demo-toggle" class="demo-toggle" type="button" aria-pressed="false" title="Simulate a 2-hotspot PCB thermal camera (25 Hz, 2.35 ADC noise) and 3.3 V / 10 mA virtual power supply without hardware">Demo Mode</button> <a class="guide-link" href="dps150.html" target="_blank" rel="noopener">DPS-150P Curve Tracer</a> <a class="guide-link" href="info.html" target="_blank" rel="noopener"><span class="guide-full">Engineering guide &amp; test results</span><span class="guide-short">Guide &amp; tests</span></a></header>
+  <main>
+    <div id="demo-banner" class="demo-banner" role="status" hidden><strong>SIMULATED DEMO MODE (NO HARDWARE)</strong> &mdash; Virtual PCB camera (256&times;192, 25 Hz, ~2.35 ADC noise, 2 hotspots) + Virtual 3.3 V / 10 mA supply.</div>
+    <section class="heading">
+      <div class="heading-title-row"><p class="subtitle">T2S+ sensor &middot; 256 &times; 192 &middot; 25 Hz</p><details class="help-tip" data-advanced><summary aria-label="Sensor and flat-field details">?</summary><div class="help-popover"><p>Shutter flat-field correction is separate from the unpowered scene reference. Keep the camera and sample stationary throughout reference capture and integration.</p></div></details></div>
+      <div id="status" class="status" role="status" aria-live="polite">Disconnected</div>
+    </section>
+    <div class="workspace" id="workspace">
+      <div class="viewer-column">
+      <section class="viewer" aria-label="Thermal live image">
+        <div class="viewer-top"><span id="source-label">THERMAL SENSOR</span><span id="frame-label">WAITING FOR CAMERA</span></div>
+        <div class="image-size"><label for="live-size">Live image size <output id="live-size-value">Fit</output></label><input id="live-size" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Fit"><div class="smoothing-ticks" aria-hidden="true"><span>Fit</span><span>1&times;</span><span>2&times;</span><span>4&times;</span><span>Full screen</span></div></div>
+        <div class="image-scroll" id="live-scroll"><div class="image-area">
+          <canvas id="thermal" width="256" height="192" aria-label="Decoded thermal camera image"></canvas>
+          <div id="placeholder"><span class="reticle">+</span><h2>Ready when you are</h2><p>Connect the infrared camera to begin live capture.</p></div>
+          <button class="fullscreen-exit" id="live-fullscreen-exit">Exit full screen (Esc)</button>
+        </div></div>
+        <div class="viewer-bottom"><span id="range-label">RELATIVE SENSOR INTENSITY</span><div class="scale"></div><span id="preview-units">NOT CALIBRATED &deg;C</span></div>
+        <p id="temperature-warning" class="note" hidden>EXPERIMENTAL, UNVALIDATED temperature estimate: reverse-engineered normal-range LUT; not for quantitative reporting. Does not change recorded ADC or lock-in maps.</p>
+        <canvas id="preview-scale" width="256" height="32" aria-label="Preview color scale"></canvas>
+      </section>
+      <section class="panel record-bar" aria-label="Record image">
+        <div class="record-duration"><label for="record-seconds">Integration time <output id="record-seconds-value" for="record-seconds">5 s</output></label><input id="record-seconds" type="range" min="1" max="100" step="1" value="5" aria-valuetext="5 seconds"></div>
+        <button id="record-image" class="primary" disabled title="Average all frames received in 5 seconds into one low-noise image">Record Image (5 s)</button>
+        <button id="record-cancel" hidden>Cancel</button>
+        <progress id="record-progress" max="1" value="0" hidden aria-label="Recording progress"></progress>
+        <p id="record-status" class="note" role="status">Connect camera, then record an averaged image.</p>
+      </section>
+      <section id="rec-panel" class="panel recorded-panel" aria-label="Recorded image" hidden>
+        <h3>Recorded image <span id="rec-meta">5 s mean</span></h3>
+        <div id="rec-roi-toolbar" class="overlay-roi-toolbar" aria-label="Recorded image ROI controls"></div>
+        <div class="image-size"><label for="rec-size">Recorded image size <output id="rec-size-value">Fit</output></label><input id="rec-size" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Fit"><div class="smoothing-ticks" aria-hidden="true"><span>Fit</span><span>1&times;</span><span>2&times;</span><span>4&times;</span><span>Full screen</span></div></div>
+        <div class="recorded-view image-scroll" id="rec-scroll"><div class="recorded-image-area"><canvas id="rec-canvas" width="256" height="192" tabindex="0" aria-label="Recorded image: Shift-drag to draw an ROI, Delete removes the selected ROI"></canvas><button class="fullscreen-exit" id="rec-fullscreen-exit">Exit full screen (Esc)</button></div></div>
+        <details class="recorded-help"><summary>Image details &amp; ROI editing help</summary><p id="rec-info" class="note" role="status"></p><p class="note">Shift-drag to draw the selected ROI, drag inside to move, drag a corner to resize, Del removes it. Display processing only: the recorded mean is never modified.</p></details>
+      </section>
+      </div>
+      <aside>
+        <section class="panel">
+          <p class="eyebrow"><span>ACQUISITION</span><details class="help-tip"><summary aria-label="Image quality and reference details">?</summary><div class="help-popover"><p id="transport-note">Browser captures the webcam directly via UVC.</p><p id="quality-note"></p></div></details></p>
+          <p id="backend-note" class="note" hidden></p><label for="transport" data-advanced>Image Quality</label>
+          <select id="transport" data-advanced><option value="browser">Webcam (8bit lossy)</option><option value="native">WASM (16bit lossless)</option><option value="virtual">Virtual PCB camera (Demo)</option></select>
+          <label for="camera" data-advanced>Webcam device</label>
+          <select id="camera" data-advanced><option value="">Detect on connect</option></select>
+          <label for="li-examples" data-advanced>Saved examples</label>
+          <select id="li-examples" data-advanced><option value="">Select a saved measurement...</option></select>
+          <button id="li-load-f32" data-advanced type="button" title="Evaluate a local maps.f32.gz file in the browser">Open local .f32.gz...</button>
+          <input id="li-file-f32" type="file" accept=".gz,.f32,application/gzip,application/x-gzip,application/octet-stream" hidden>
+          <p id="li-saved-status" data-advanced class="note" role="status"></p>
+          <button id="connect" class="primary">Connect camera</button><div id="browser-reference-group" hidden><button id="browser-reference">Capture reference</button><button id="reference-show" disabled>Show reference image</button><p id="reference-note" class="note" role="status">A uniform reference is required. Fit a lens cap or fill the view with defocused white paper before capture.</p></div>
+          <label for="quality" data-advanced>Reference quality</label>
+          <select id="quality" data-advanced><option value="fast">Fast (1 s shutter, 1 s cold)</option><option value="lowNoise">Low noise (4 s shutter, 4 s cold)</option></select>
+          <div class="button-row"><button id="calibrate" data-advanced disabled>Recalibrate</button><button id="stop" disabled>Disconnect</button><button id="restart-backend" data-advanced data-backend-only title="Reset local hardware bridge (releases camera and turns output off)">Reset bridge</button></div>
+        </section>
+        <section class="panel">
+          <p class="eyebrow"><span>DISPLAY</span><details class="help-tip"><summary aria-label="Display processing notes">?</summary><div class="help-popover"><p>Live averaging, palette, auto-range and 3&times;3 filtering affect display only; Record Image and lock-in evaluate raw frames independently.</p></div></details></p>
+          <label for="preview-mode" data-advanced>Preview values</label>
+          <select id="preview-mode" data-advanced><option value="adc">Relative ADC</option><option value="temperature">Experimental temperature (16-bit raw)</option></select>
+          <label class="check" data-advanced><input id="preview-auto" type="checkbox" checked> Auto display range</label>
+          <button id="preview-freeze" data-advanced>Freeze display range</button>
+          <label for="palette">Palette</label>
+          <select id="palette"><option value="inferno">Inferno</option><option value="gray">Grayscale</option></select>
+          <label for="rotation">Rotation</label>
+          <select id="rotation"><option value="0">0&deg;</option><option value="90">90&deg;</option><option value="180">180&deg;</option><option value="270">270&deg;</option></select>
+          <label class="check"><input type="checkbox" id="flip-vertical"> Flip vertically</label>
+          <label class="check"><input type="checkbox" id="flip-horizontal"> Flip horizontally</label>
+          <label class="check" data-advanced><input type="checkbox" id="smooth" checked> Suppress sensor noise (3 &times; 3)</label>
+          <label class="check" data-advanced><input type="checkbox" id="hide-dead" checked> Hide dead pixels (<span id="dead-pixel-count">0</span> found)</label>
+          <label for="live-average">Live averaging <output id="live-average-value">3 frames</output></label>
+          <input id="live-average" type="range" min="1" max="25" step="1" value="3">
+          <div class="smoothing-ticks" aria-hidden="true"><span>1 (off)</span><span>13</span><span>25 frames</span></div>
+          <button id="snapshot" disabled>Save WebP</button>
+        </section>
+        <details class="panel compact-disclosure" data-advanced>
+          <summary>PIXEL GAIN CALIBRATION</summary>
+          <div class="disclosure-body">
+            <p class="note">Two-point uniform high-emissivity target calibration (25 frames each, never on DUT).</p>
+            <label class="check"><input id="gain-uniform" type="checkbox"> Uniform target fills complete view</label>
+            <label for="gain-low-temperature">Low temperature (&deg;C)</label><input id="gain-low-temperature" type="number" value="20" min="-20" max="120">
+            <button id="gain-low">Capture low reference</button>
+            <label for="gain-high-temperature">High temperature (&deg;C)</label><input id="gain-high-temperature" type="number" value="40" min="-20" max="120">
+            <button id="gain-high">Capture high reference</button>
+            <p id="gain-status" class="note" role="status">No pixel gain calibration.</p>
+          </div>
+        </details>
+        <section class="metrics" aria-label="Capture metrics">
+          <div><strong id="fps">--</strong><span>FRAMES / SEC</span></div>
+          <div><strong id="frames">0</strong><span>FRAMES SHOWN</span></div>
+        </section>
+        <section id="rec-settings" class="panel recorded-controls" aria-label="Recorded image settings" hidden>
+          <p class="eyebrow"><span>RECORDED IMAGE</span><details class="help-tip"><summary aria-label="Recorded colormap help">?</summary><div class="help-popover"><p>Relative ADC counts, not calibrated temperature. Drag either handle on the colorbar to stretch contrast.</p></div></details></p>
+          <div class="overlay-controls">
+            <div><label for="rec-palette">Color palette</label><select id="rec-palette"><option value="inferno">Inferno</option><option value="gray">Grayscale</option><option value="cyclic">Cyclic / rainbow</option></select></div>
+            <div><label for="rec-opacity">Opacity over grayscale <output id="rec-opacity-value">100%</output></label><input id="rec-opacity" type="range" min="0" max="100" value="100"></div>
+            <div><label class="check"><input id="rec-denoise" type="checkbox" checked> Suppress isolated pixels (3 &times; 3 median)</label><label for="rec-smoothing">Extra low-pass smoothing <output id="rec-smoothing-value">Off</output></label><input id="rec-smoothing" type="range" min="1" max="7" step="2" value="1" aria-valuetext="Off"><div class="smoothing-ticks" aria-hidden="true"><span>Off</span><span>3&times;3</span><span>5&times;5</span><span>7&times;7</span></div></div>
+            <div class="colormap-control">
+              <div class="colormap-values">
+                <label for="rec-low">Lower <output id="rec-low-value">0</output></label>
+                <div class="colormap-inline-actions">
+                  <button id="rec-reset" type="button" aria-label="Reset color limits" title="Reset color limits">Reset</button>
+                  <button id="rec-auto" type="button" aria-label="Auto color limits" title="Estimate limits from the orange ROI, otherwise white ROI, otherwise the full image">Auto</button>
+                </div>
+                <label for="rec-high">Upper <output id="rec-high-value">1</output></label>
+              </div>
+              <div class="colormap-endpoints">
+                <label class="check"><input id="rec-low-transparent" type="checkbox"> Lower Transparent</label>
+                <div class="colormap-bar">
+                  <canvas id="rec-histogram" class="overlay-histogram" width="256" height="60" role="img" aria-label="Recorded image histogram"></canvas>
+                  <input id="rec-low" aria-label="Colormap lower limit" type="range" min="0" max="1" step="any" value="0">
+                  <input id="rec-high" aria-label="Colormap upper limit" type="range" min="0" max="1" step="any" value="1">
+                </div>
+                <label class="check"><input id="rec-high-transparent" type="checkbox"> Upper Transparent</label>
+              </div>
+            </div>
+          </div>
+          <div class="button-row"><button id="rec-save" title="Save recorded image as lossless WebP">WebP</button><button id="rec-save-f32" title="Save integrated float32 thermal map (.f32.gz)">Raw</button></div>
+        </section>
+      </aside>
+      <section class="lockin-section" data-advanced aria-label="Lock-in thermography">
+        <div class="lockin-head-row">
+          <h2>Lock-in thermography <span class="tag" id="li-source-tag">KEITHLEY 2401 SMU</span><details class="help-tip"><summary aria-label="Lock-in excitation safety and method notes">?</summary><div class="help-popover"><p>Square-wave excitation (target / 0 V, 50% duty) with real-time Rust/WASM harmonic demodulation.</p><p>Verify DUT and lead ratings before energizing: <span id="li-source-limits">Keithley 2401 limits are +/-20 V, 1 A, 20 W</span>, not DUT-safe limits. Measure I / P / R briefly powers the DUT, then turns output OFF. Software stop is not a hardware interlock: if the link fails, use the instrument OUTPUT key.</p><p id="li-workflow-note">All-in-one captures cold BEFORE the electrical check, then integrates using the configured voltage/current limits.</p></div></details></h2>
+          <p class="subtitle">Square-wave target / 0 V, 50% duty &middot; Rust/WASM harmonic evaluation</p>
+        </div>
+        <div class="lockin-controls panel">
+          <div><label for="li-source">Excitation source</label><select id="li-source" title="Select programmable power supply or SMU"><option value="k2401">Keithley 2401 SMU (serial)</option><option value="edu36311a">Keysight EDU36311A CH1 (USB-TMC)</option><option value="e3640a">Keysight E3640A (RS-232)</option><option value="rd6006">Riden RD6006 (USB Modbus) - EXPERIMENTAL</option><option value="dps150">FNIRSI DPS-150 / DPS-150P (USB)</option><option value="pico">PicoSwitch USB 5 V (Raspberry Pi Pico) - EXPERIMENTAL</option><option value="virtual">Virtual PCB Supply (Demo: 3.3 V / 10 mA)</option></select><p id="li-experimental" class="note" role="alert" hidden></p></div>
+          <div id="li-transport-row" hidden><label for="li-transport-mode">Connection link</label><select id="li-transport-mode" title="Choose direct USB, wireless Bluetooth LE (Nordic UART Service on ESP32-S3 OTG or Pico W / Pico 2 W), or Wi-Fi WebSocket (ws://ip/ws)."><option value="usb">USB (Direct / WebSerial)</option><option value="ble">Bluetooth LE (ESP32-S3 OTG / Pico W)</option><option value="ws">Wi-Fi (WebSocket ws://...)</option></select><div id="li-ws-url-wrap" hidden><label for="li-ws-url">ESP32-S3 / Pico W WebSocket URL</label><input id="li-ws-url" type="url" maxlength="160" placeholder="ws://192.168.4.1/ws?token=..." autocomplete="off"></div><p id="li-transport-note" class="note" hidden></p></div>
+          <div><label for="li-sample">Sample name</label><input id="li-sample" type="text" maxlength="80" placeholder="Broken PCB" autocomplete="off"></div>
+          <div><label for="li-voltage" id="li-voltage-label">Target voltage (V, -20 to +20)</label><input id="li-voltage" type="number" value="3" min="-20" max="20" step="any"></div>
+          <div><label for="li-current" id="li-current-label">Current limit (mA, max 1000)</label><input id="li-current" type="number" value="20" min="0.001" max="1000" step="any"></div>
+          <div><label for="li-frequency-slider">Frequency <output id="li-frequency-value">0.1 Hz / 10 s</output></label><input id="li-frequency" type="hidden" value="0.1"><input id="li-frequency-slider" class="frequency-slider" type="range" min="-1.30103" max="0.69897" step="any" value="-1" aria-valuetext="0.1 Hz, period 10 seconds"><div class="smoothing-ticks" aria-hidden="true"><span>0.05 Hz</span><span>0.5 Hz</span><span>5 Hz</span></div><p id="li-frequency-warning" class="note" hidden>Few camera frames per cycle; high-frequency phase is exploratory.</p></div>
+          <div><label for="li-cycles">Integration cycles</label><input id="li-cycles" type="number" value="10" min="1" max="9000" step="1"><p id="li-duration" class="note" aria-live="polite"></p></div>
+          <div><label for="li-cooldown">Cold settling (s)</label><input id="li-cooldown" type="number" value="10" min="0" max="120" step="1"></div>
+          <div><label for="li-check-mode">Electrical check</label><select id="li-check-mode"><option value="spot">Spot I / P / R</option><option value="curve">Curve trace: 0 to target V (21 steps)</option></select></div>
+          <div><label for="li-save-mode">Save mode</label><select id="li-save-mode" title="Integrated Frames saves demodulated lock-in maps, overlay and report. Debug also stores every raw camera frame losslessly."><option value="daily">Integrated Frames</option><option value="debug">Debug (all frames)</option></select></div>
+          <details class="li-options-disclosure">
+            <summary>Acquisition options (infinite run, post-shutter, gain)</summary>
+            <div class="li-options-body">
+              <label class="check"><input id="li-infinite" type="checkbox"> Infinite integration (until stopped)</label>
+              <label class="check"><input id="li-post-shutter" type="checkbox" checked> Post-run shutter drift check</label>
+              <label class="check"><input id="li-stop-camera" type="checkbox" checked> Stop live camera when done</label>
+              <label class="check"><input id="li-onset" type="checkbox"> Record first-edge evidence (Debug)</label>
+              <label class="check"><input id="li-use-gain" type="checkbox"> Apply measured pixel gain to next run</label>
+            </div>
+          </details>
+          <div class="li-actions li-primary-actions"><button id="li-workflow" class="primary">All-in-one: cold / check / integrate</button><button id="li-finish" disabled>Stop after current cycle</button><button id="li-cancel" disabled>STOP NOW / output OFF</button><button id="li-auto-roi" disabled>Auto ROI: strongest hot spot</button></div>
+          <details id="li-manual-steps" class="li-options-disclosure li-manual-disclosure">
+            <summary>Manual step-by-step controls (1. Connect &rarr; 2. Check &rarr; 3. Cold &rarr; 4. Integrate)</summary>
+            <div class="li-actions li-manual-actions"><button id="li-connect">1. Connect source</button><button id="li-electrical" disabled>2. Measure I / P / R</button><button id="li-cold" disabled>3. Capture cold reference</button><button id="li-start" class="primary" disabled>4. Start 100 s integration</button></div>
+          </details>
+          <div class="li-feedback-row">
+            <p id="li-error" role="alert" hidden></p>
+            <p id="li-source-status" class="source-check-pill" role="status" hidden></p>
+          </div>
+          <div id="li-no-current" class="full-span" hidden role="alert"><p>No statistically resolved current was detected. Output is OFF. Continue this run anyway to observe an initially open sample?</p><div class="button-row"><button id="li-continue">Continue anyway for this run</button><button id="li-decline">Cancel</button></div></div>
+        </div>
+        <details id="li-pico-panel" class="panel" hidden>
+          <summary>Pico / Pico W flasher &amp; wireless setup (EXPERIMENTAL)</summary>
+          <p class="note">Bundled: MicroPython <span id="li-pico-micropython">--</span> for Pico / Pico W (RP2040) and Pico 2 / Pico 2 W (RP2350), Firefly firmware <span id="li-pico-firmware">--</span>. <a href="info.html#wiring" target="_blank" rel="noopener">Hardware &amp; wiring diagrams &rarr;</a></p>
+          <label class="check"><input id="li-pico-wireless" type="checkbox" checked> Pico W / Pico 2 W wireless UF2 (Wi-Fi + Bluetooth LE)</label>
+          <div id="li-pico-chip-wrap" hidden><label for="li-pico-chip">Board family (for UF2 download)</label><select id="li-pico-chip"><option value="RP2040">Pico / Pico W (RP2040)</option><option value="RP2350">Pico 2 / Pico 2 W (RP2350)</option></select></div>
+          <p id="li-pico-status" class="note" role="status">Not checked</p>
+          <div class="li-actions"><button id="li-pico-refresh" type="button">Refresh</button><button id="li-pico-micropython-flash" type="button">1. Flash MicroPython (BOOTSEL)</button><button id="li-pico-install" type="button">2. Install Firefly firmware</button></div>
+          <div class="pico-net-config">
+            <h4>3. Configure Wi-Fi &amp; Bluetooth via USB</h4>
+            <p class="note">Join your existing Wi-Fi (STA) or enable Bluetooth LE (<code>Firefly-Pico-xxxx</code>).</p>
+            <div class="pico-net-grid">
+              <div><label for="li-pico-wifi-mode">Wi-Fi mode</label><select id="li-pico-wifi-mode"><option value="sta">Join my Wi-Fi (STA — no Wi-Fi switch)</option><option value="ap">Access Point (AP)</option><option value="off">Off (USB / BLE only)</option></select></div>
+              <div id="li-pico-ssid-wrap"><label for="li-pico-ssid">Wi-Fi SSID</label><input id="li-pico-ssid" type="text" maxlength="64" placeholder="Your Wi-Fi network name" autocomplete="off"></div>
+              <div id="li-pico-password-wrap"><label for="li-pico-password">Wi-Fi password</label><input id="li-pico-password" type="password" maxlength="64" placeholder="WPA2 password" autocomplete="off"></div>
+            </div>
+            <label class="check"><input id="li-pico-ble" type="checkbox" checked> Enable Bluetooth LE (Nordic UART Service)</label>
+            <div class="li-actions"><button id="li-pico-provision" type="button">3. Configure Wi-Fi &amp; BLE via USB</button></div>
+            <p id="li-pico-net-result" class="note" role="status" hidden></p>
+          </div>
+        </details>
+        <div id="li-electrical-result" class="electrical-results" role="status">
+          <div class="electrical-pill"><span>Power</span><strong id="li-electrical-power">--</strong><span>mW</span></div>
+          <div id="li-electrical-resistance-pill" class="electrical-pill" title="Two-wire operating-point V/I, not a fitted resistance."><span>R</span><strong id="li-electrical-resistance">--</strong><span>Ohm</span></div>
+          <span id="li-electrical-note" class="note">Not measured</span>
+          <span id="li-electrical-compliance" class="note" hidden>Current compliance active</span>
+          <details id="li-electrical-details" hidden><summary>Details</summary><p id="li-electrical-detail-text" class="note"></p></details>
+        </div>
+        <section id="li-electrical-plot" class="panel" hidden></section>
+        <section id="li-phase-cycle" class="panel" hidden></section>
+        <p id="li-status" role="status">SMU not connected</p>
+        <div id="li-stepper" class="li-stepper" aria-label="Lock-in workflow stages">
+          <span class="li-step" data-step="cold"><b>1</b> <span class="li-step-label">Cold Ref</span></span>
+          <span class="li-step" data-step="check"><b>2</b> <span class="li-step-label">I/V Check</span></span>
+          <span class="li-step" data-step="integrate"><b>3</b> <span class="li-step-label">Lock-in Cycles</span></span>
+          <span class="li-step" data-step="done"><b>4</b> <span class="li-step-label">Complete</span></span>
+          <span id="li-eta" class="li-eta" aria-live="polite"></span>
+        </div>
+        <progress id="li-progress" max="1" value="0" aria-label="Integration progress"></progress>
+        <div class="li-metrics" id="li-metrics"></div>
+        <section class="panel li-overlay-panel">
+          <h3>Thermal response overlays <span>linked optional ROIs</span><details class="help-tip"><summary aria-label="Overlay ROI and display controls help">?</summary><div class="help-popover"><p>Add an orange stretch ROI or white visibility ROI, then Shift-drag to draw, drag inside to move, or drag a corner to resize on either image. Press Del to remove the selected ROI. Auto estimates display limits from orange, otherwise white, otherwise full image. Display filtering never alters raw maps.</p></div></details></h3>
+          <div id="li-roi-toolbar" class="overlay-roi-toolbar" aria-label="Linked overlay ROI controls"></div>
+          <div id="li-stretch-controls" class="stretch-roi-controls" hidden><p class="note">Linked colormap stretch ROI (range only)</p><div class="roi-inputs"><label>X <input id="li-stretch-x" type="number" min="0" max="255" value="0"></label><label>Y <input id="li-stretch-y" type="number" min="0" max="191" value="0"></label><label>Width <input id="li-stretch-w" type="number" min="1" max="256" value="256"></label><label>Height <input id="li-stretch-h" type="number" min="1" max="192" value="192"></label></div></div>
+          <div id="li-overlay-pair" class="overlay-pair">
+          <section id="li-amplitude-panel" class="overlay-view">
+          <h3>Amplitude overlay</h3>
+          <div class="overlay-controls">
+            <label class="check eye-check"><input id="li-overlay-enabled" type="checkbox" checked><span>Show amplitude overlay</span></label>
+            <div><label for="li-overlay-background">Grayscale background</label><select id="li-overlay-background"><option value="live">Camera preview (last received frame)</option><option value="cold">Cold reference image</option><option value="last">Last acquired scene</option></select></div>
+            <div><label for="li-overlay-palette">Color palette</label><select id="li-overlay-palette"><option value="inferno">Inferno</option><option value="cyclic">Cyclic phase colors</option></select></div>
+            <div><label for="li-overlay-opacity">Opacity <output id="li-overlay-opacity-value">70%</output></label><input id="li-overlay-opacity" type="range" min="0" max="100" value="70"></div>
+            <div><label for="li-overlay-smoothing">Overlay low-pass smoothing <output id="li-overlay-smoothing-value">Off</output></label><input id="li-overlay-smoothing" type="range" min="1" max="7" step="2" value="1" aria-valuetext="Off"><div class="smoothing-ticks" aria-hidden="true"><span>Off</span><span>3&times;3</span><span>5&times;5</span><span>7&times;7</span></div></div>
+            <div class="overlay-export-pair">
+              <button id="li-overlay-save" disabled title="Save overlay image as lossless WebP">WebP</button>
+              <button id="li-save-f32" disabled title="Save 8-plane float32 lock-in maps (.f32.gz)">Raw</button>
+            </div>
+            <div class="colormap-control">
+              <div class="colormap-values"><label for="li-overlay-low">Lower <output id="li-overlay-low-value">0</output></label><label for="li-overlay-high">Upper <output id="li-overlay-high-value">1</output></label></div>
+              <div class="colormap-endpoints">
+              <label class="check"><input id="li-overlay-low-transparent" type="checkbox" checked> Lower Transparent</label>
+              <div id="li-colormap-bar" class="colormap-bar">
+                <canvas id="li-overlay-histogram" class="overlay-histogram" width="256" height="60" role="img" aria-label="Overlay histogram; load a measurement to show pixel distribution"></canvas>
+                <input id="li-overlay-low" aria-label="Colormap lower limit" type="range" min="0" max="1" step="any" value="0">
+                <input id="li-overlay-high" aria-label="Colormap upper limit" type="range" min="0" max="1" step="any" value="1">
+              </div>
+              <label class="check"><input id="li-overlay-high-transparent" type="checkbox"> Upper Transparent</label>
+              <div class="colormap-inline-actions">
+                <button id="li-overlay-range-reset" type="button" aria-label="Reset color limits" title="Reset color limits">Reset</button>
+                <button id="li-overlay-auto" type="button" aria-label="Auto color limits" title="Estimate display limits from the selected region's histogram; phase preserves circular wrap">Auto</button>
+              </div>
+              </div>
+              <p id="li-colormap-units" class="note">Amplitude: ADC</p>
+              <p id="li-histogram-info" class="note" hidden></p>
+            </div>
+          </div>
+          <canvas id="li-overlay" width="256" height="192" tabindex="0" aria-label="Amplitude overlay: edit linked ROI, Delete removes selected ROI"></canvas>
+          <p id="li-overlay-info" class="note" role="status">Capture a cold reference and integrate a run to overlay its thermal response.</p>
+          </section>
+          </div>
+        </section>
+        <div class="li-maps">
+          <section class="panel"><h3>Cold reference <span><b id="li-cold-seconds">1 s</b> ADC</span></h3><div class="map-canvas-wrap"><canvas id="li-map-cold" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-cold" class="note">Output OFF cold average</p></section>
+          <section class="panel"><h3>Amplitude <span>ADC peak</span></h3><div class="map-canvas-wrap"><canvas id="li-map-amplitude" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-amplitude" class="note">Waiting for first cycle</p></section>
+          <section class="panel"><h3>Phase lag <span>degrees</span></h3><div class="map-canvas-wrap"><canvas id="li-map-phase" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><div class="phase-scale"></div><div class="phase-ticks"><span>-180</span><span>-90</span><span>0</span><span>90</span><span>180</span></div><p id="li-range-phase" class="note">-180 to +180; black = SNR &lt; 3</p></section>
+        </div>
+        <div class="li-eval-maps-row" role="region" aria-label="Evaluation maps">
+          <section class="panel"><h3>Live minus cold <span>ADC</span></h3><div class="map-canvas-wrap"><canvas id="li-map-delta" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-delta" class="note">Native sensor coordinates</p></section>
+          <section class="panel"><h3>In-phase <span>0&deg; ADC</span></h3><div class="map-canvas-wrap"><canvas id="li-map-inphase" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-inphase" class="note">Cosine component</p></section>
+          <section class="panel"><h3>Quadrature <span>90&deg; ADC</span></h3><div class="map-canvas-wrap"><canvas id="li-map-quadrature" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-quadrature" class="note">Sine component</p></section>
+          <section class="panel"><h3>Residual RMS <span>ADC</span></h3><div class="map-canvas-wrap"><canvas id="li-map-noise" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-noise" class="note">Unmodeled noise</p></section>
+          <section class="panel"><h3>SNR <span>Amp / SE</span></h3><div class="map-canvas-wrap"><canvas id="li-map-snr" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-snr" class="note">Amplitude / standard error</p></section>
+          <section class="panel"><h3>Baseline drift <span>ADC/s</span></h3><div class="map-canvas-wrap"><canvas id="li-map-drift" width="256" height="192"></canvas><span class="map-crosshair" hidden aria-hidden="true"></span></div><p id="li-range-drift" class="note">Fitted linear slope</p></section>
+        </div>
+        <div class="panel li-evaluation">
+          <h3>Evaluation ROI &amp; trace <span>sensor pixels</span><details class="help-tip"><summary aria-label="Harmonic fit and saving details">?</summary><div class="help-popover"><p>Fit: DC + linear drift + sine/cosine at excitation frequency. Amplitude is peak fundamental; positive phase is lag behind the heating fundamental (zero at first rising edge). Save retains ROI, colormap and display setup.</p></div></details></h3>
+          <div class="roi-inputs"><label>X <input id="li-roi-x" type="number" min="0" max="255" value="0"></label><label>Y <input id="li-roi-y" type="number" min="0" max="191" value="0"></label><label>Width <input id="li-roi-w" type="number" min="1" max="256" value="256"></label><label>Height <input id="li-roi-h" type="number" min="1" max="192" value="192"></label></div>
+          <p id="li-roi-summary" class="note">Statistics appear after the first cycle.</p>
+          <p id="li-pixel" class="note">Click any result image for a pixel readout.</p>
+          <h3>Thermal response <span>mean (amber) / center (moss), ADC above cold</span></h3>
+          <canvas id="li-trace" width="1000" height="180"></canvas>
+          <a id="li-export" href="/api/lockin/export" hidden>Download raw frames, timestamps, reference, maps and metadata (ZIP)</a>
+          <label for="li-save-label">Measurement name</label><input id="li-save-label" type="text" maxlength="120" placeholder="Name this measurement">
+          <button id="li-measurement-save" disabled>Save measurement and evaluation settings</button>
+        </div>
+      </section>
+    </div>
+    <dialog id="reference-dialog" aria-labelledby="reference-title" aria-describedby="reference-instructions">
+      <p class="eyebrow">CAMERA SETUP</p>
+      <h2 id="reference-title">Uniform reference required</h2>
+      <div id="reference-instructions">
+        <p>Before viewing or recording, capture a uniform image to remove the sensor's fixed pattern.</p>
+        <p><strong>Fit a lens cap, or place a sheet of plain white paper close to the camera so it is defocused and fills the entire view.</strong> Keep it still and avoid hands, edges or warm objects in view.</p>
+        <p class="note">Capture averages 25 frames (about 1 second). Remove the cap or paper afterwards. The reference stays on this device, in this browser, for this camera. Recapture after warm-up if the image drifts.</p>
+      </div>
+      <p id="reference-progress" role="status" aria-live="polite"></p>
+      <div class="button-row"><button id="reference-start" class="primary">Ready - capture reference</button><button id="reference-dismiss">Disconnect</button></div>
+    </dialog>
+    <dialog id="reference-view-dialog" aria-labelledby="reference-view-title">
+      <h2 id="reference-view-title">Saved uniform reference</h2>
+      <canvas id="reference-canvas" width="256" height="192" aria-label="Raw uniform reference image"></canvas>
+      <p id="reference-range" class="note"></p>
+      <button id="reference-view-close">Close reference image</button>
+    </dialog>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <video id="webcam" autoplay muted playsinline aria-hidden="true"></video>
+</body>
+</html>

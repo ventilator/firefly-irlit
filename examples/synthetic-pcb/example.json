@@ -1,0 +1,62 @@
+{
+  "schema": "firefly-overlay-example/1",
+  "id": "lockin-20261219-120000-000001",
+  "label": "Synthetic Broken PCB reference - 3.0 V / 0.2 Hz / 60 s",
+  "default": false,
+  "bands": [
+    "cold",
+    "delta",
+    "amplitude",
+    "phase",
+    "inphase",
+    "quadrature",
+    "noise",
+    "snr",
+    "drift"
+  ],
+  "units": {
+    "cold": "ADC",
+    "delta": "ADC",
+    "amplitude": "ADC",
+    "phase": "degrees",
+    "inphase": "ADC",
+    "quadrature": "ADC",
+    "noise": "ADC",
+    "snr": "1",
+    "drift": "ADC/s"
+  },
+  "summary": {
+    "state": "complete",
+    "elapsed": 60.0,
+    "samples": 1500,
+    "rawShape": [
+      1500,
+      192,
+      256
+    ],
+    "rawDtype": "<u2",
+    "settings": {
+      "current": 0.02,
+      "voltage": 3.0,
+      "frequency": 0.2,
+      "cycles": 12,
+      "cooldown": 10.0,
+      "infinite": false,
+      "postShutter": true,
+      "useGain": false,
+      "stopCamera": true,
+      "captureOnset": false,
+      "quality": "fast",
+      "sample": "Broken PCB",
+      "saveMode": "daily",
+      "excitation": "voltage-setpoint",
+      "source": "virtual"
+    }
+  },
+  "provenance": {
+    "repository": "https://github.com/smicbee/IRLIT-Py-Thermal",
+    "session": "lockin-20261219-120000-000001",
+    "note": "Result maps only; float32 as served by the web API. No raw frames or traces."
+  },
+  "sha256": "8149dcf97665cdee4f42bd92484ec7741516bc50e2f5245484b28b9fbb059f7e"
+}

@@ -1,0 +1,72 @@
+@import url("style.css");
+
+.guide a:focus-visible, summary:focus-visible { outline: 2px solid #e0a445; outline-offset: 4px; }
+.guide { max-width: 1200px; line-height: 1.75; padding-bottom: 64px; }
+.guide h1 { max-width: 850px; }
+.guide h2 { margin: 0 0 16px; font-size: 25px; line-height: 1.3; }
+.guide h3 { font-size: 18px; margin-top: 28px; }
+.guide p, .guide li { color: #c7b8a3; }
+.guide strong, .guide th { color: #f2eadf; }
+.guide a { color: #e0a445; }
+.guide nav { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 28px 0; font-size: 14px; }
+.guide section { scroll-margin-top: 24px; margin-top: 28px; }
+.guide .panel { padding: clamp(18px, 3vw, 32px); }
+.guide .lead { font-size: 18px; max-width: 900px; }
+.guide .callout { border-left: 3px solid #86b86b; padding: 12px 20px; background: #1d2218; border-radius: 0 8px 8px 0; }
+.guide .caution { border-color: #e0a445; background: #292015; }
+.guide .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.guide .card { border: 1px solid #3d3327; border-radius: 10px; padding: 18px; background: #1d1813; }
+.guide .card strong { display: block; color: #e0a445; font-size: 28px; }
+.guide .card p { font-size: 13px; margin: 5px 0; }
+.guide .table-scroll { max-width: 100%; overflow-x: auto; }
+.guide table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 18px 0; }
+.guide th, .guide td { padding: 10px 12px; border-bottom: 1px solid #3d3327; text-align: left; font-variant-numeric: tabular-nums; }
+.guide caption { text-align: left; color: #a89680; margin-bottom: 10px; }
+.guide .equation { overflow-x: auto; padding: 16px 20px; border: 1px solid #44382a; border-radius: 8px; background: #16120e; font: 18px/1.9 "Cambria Math", Georgia, serif; color: #f5ead9; }
+.guide .equation small { font: 13px/1.6 "Segoe UI", sans-serif; color: #b5a48f; }
+.guide code { overflow-wrap: anywhere; font-size: .9em; color: #f0c987; }
+.guide figure { margin: 24px 0; }
+.guide figcaption { font-size: 13px; color: #b5a48f; margin-top: 10px; }
+.guide .chart { min-height: 240px; overflow-x: auto; }
+.guide svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.guide svg text { fill: #c7b8a3; font: 12px "Segoe UI", sans-serif; }
+.guide .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; }
+.guide .legend span::before { content: ""; display: inline-block; width: 18px; height: 3px; margin-right: 8px; background: var(--color); vertical-align: middle; }
+.guide .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
+.guide .flow li { padding: 16px; border: 1px solid #44382a; border-radius: 8px; font-size: 14px; background: #1d1813; }
+.guide .flow small { display: block; color: #a89680; line-height: 1.5; }
+.guide details { margin: 18px 0; }
+.guide summary { cursor: pointer; color: #e0a445; }
+.guide footer { margin-top: 32px; font-size: 13px; color: #a89680; }
+@media (max-width: 700px) {
+  header { height: auto; min-height: 76px; gap: 16px; padding: 16px 5%; flex-wrap: wrap; }
+  .brand span { display: none; }
+  .guide .cards { grid-template-columns: 1fr; }
+  .guide .flow { grid-template-columns: 1fr; }
+  .guide .equation { font-size: 16px; }
+}
+.guide .wiring-diagram { margin: 18px 0 24px; padding: 14px; border: 1px solid #3d3327; border-radius: 10px; background: #16120e; overflow-x: auto; }
+.guide .wiring-diagram svg { min-width: 760px; }
+.guide .wiring-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.guide .wiring-box { border: 1px solid #3d3327; border-radius: 10px; padding: 16px 18px; background: #1d1813; }
+.guide .wiring-box h4 { margin: 0 0 8px; color: #f2eadf; font-size: 15px; }
+.guide .wiring-box p, .guide .wiring-box ul { margin: 6px 0; font-size: 13.5px; }
+@media (max-width: 760px) { .guide .wiring-grid { grid-template-columns: 1fr; } }
+@media print {
+  .guide .wiring-diagram, .guide .wiring-box { background: white; border-color: #999; }
+}
+.guide .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; margin: 8px 0 20px; }
+.guide .case-card { margin: 0; padding: 10px; border: 1px solid #44382a; border-radius: 8px; background: #1a1510; }
+.guide .case-card img { width: 100%; height: auto; display: block; border-radius: 4px; image-rendering: pixelated; }
+.guide .case-card figcaption { font-size: 13px; margin-top: 8px; }
+.guide .case-card strong { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #33291d; color: #f3d299; margin-right: 4px; }
+@media print {
+  :root { color-scheme: light; background: white; color: black; }
+  .guide { max-width: none; padding: 0; }
+  .guide p, .guide li, .guide strong, .guide th, .guide h2, .guide h3, .guide figcaption { color: #111; }
+  .guide .panel, .guide .equation, .guide .callout, .guide .card { background: white; color: black; }
+  .guide svg text { fill: #222; }
+  .guide svg { min-width: 0; }
+  .guide section, .guide figure { break-inside: avoid; }
+  header, .guide nav { display: none; }
+}

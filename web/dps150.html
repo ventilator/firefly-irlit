@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Firefly | DPS-150P Power Supply &amp; Curve Tracer</title>
+  <link rel="icon" type="image/png" href="assets/firefly-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .dps-layout { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    @media (max-width: 900px) { .dps-layout { grid-template-columns: 1fr; } }
+    .dps-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+    .dps-meter { background: rgba(255,244,225,0.04); border: 1px solid #3c3022; border-radius: 10px; padding: 0.65rem 0.8rem; }
+    .dps-meter small { display: block; opacity: 0.72; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .dps-meter strong { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; margin-top: 0.15rem; }
+    .dps-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+    .dps-slider { width: 100%; margin-top: 0.25rem; accent-color: #e0a445; cursor: pointer; }
+    .dps-check { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; font-size: 0.84rem; cursor: pointer; }
+    .dps-check input { width: auto; margin: 0; }
+    .dps-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin-bottom: 0.75rem; padding: 0.25rem; background: #19130d; border: 1px solid #3c3022; border-radius: 8px; }
+    .dps-tabs button { margin: 0; padding: 0.4rem 0.5rem; font-size: 0.82rem; background: transparent; border: 1px solid transparent; color: #b8a892; }
+    .dps-tabs button[aria-selected="true"] { background: rgba(224,164,69,0.18); border-color: rgba(224,164,69,0.6); color: #f6dcb0; font-weight: 600; }
+    .dps-header-actions { display: flex; align-items: center; gap: 0.75rem; }
+    .dps-header-actions button { width: auto; padding: 0.45rem 0.75rem; font-size: 0.82rem; }
+
+    :root[data-theme="light"] { color-scheme: light; color: #2a2016; background: #f8f3eb; }
+    :root[data-theme="light"] header { border-bottom-color: #d8ccb8; background: #fffaf2; }
+    :root[data-theme="light"] .brand-description,
+    :root[data-theme="light"] .brand-version,
+    :root[data-theme="light"] .subtitle,
+    :root[data-theme="light"] .note { color: #5c4c3a; }
+    :root[data-theme="light"] .eyebrow { color: #9a5d12; }
+    :root[data-theme="light"] .guide-link { color: #9a5d12; }
+    :root[data-theme="light"] .status { border-color: #d8ccb8; background: #fffaf2; color: #2a2016; }
+    :root[data-theme="light"] .panel { background: #fffaf2; border-color: #d8ccb8; color: #2a2016; }
+    :root[data-theme="light"] label { color: #47392a; }
+    :root[data-theme="light"] input[type="number"],
+    :root[data-theme="light"] select,
+    :root[data-theme="light"] button { background: #f1e8da; border-color: #d8ccb8; color: #2a2016; }
+    :root[data-theme="light"] button:hover:not(:disabled) { background: #e6d9c5; border-color: #b8731b; }
+    :root[data-theme="light"] button.primary { background: #b8731b; border-color: #b8731b; color: #ffffff; }
+    :root[data-theme="light"] button.primary:hover:not(:disabled) { background: #9a5d12; }
+    :root[data-theme="light"] .dps-actions button.ok { background: #3f6e2d; border-color: #3f6e2d; color: #ffffff; }
+    :root[data-theme="light"] .dps-actions button.danger { background: #a83829; border-color: #a83829; color: #ffffff; }
+    :root[data-theme="light"] .dps-meter { background: #f8f3eb; border-color: #d8ccb8; }
+    :root[data-theme="light"] .dps-canvas-wrap { background: #fffaf2; border-color: #d8ccb8; }
+    :root[data-theme="light"] .dps-table-wrap { border-color: #d8ccb8; }
+    :root[data-theme="light"] .dps-table th { background: #f1e8da; color: #2a2016; }
+    :root[data-theme="light"] .dps-table th,
+    :root[data-theme="light"] .dps-table td { border-bottom-color: #e6d9c5; }
+    :root[data-theme="light"] .dps-tabs { background: #f1e8da; border-color: #d8ccb8; }
+    :root[data-theme="light"] .dps-tabs button { color: #5c4c3a; }
+    :root[data-theme="light"] .dps-tabs button[aria-selected="true"] { background: #fffaf2; border-color: #b8731b; color: #9a5d12; }
+    :root[data-theme="light"] .dps-alert { background: #fdf0ed; border-color: #d96552; color: #8c2d20; }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) { color-scheme: light; color: #2a2016; background: #f8f3eb; }
+      :root:not([data-theme="dark"]) header { border-bottom-color: #d8ccb8; background: #fffaf2; }
+      :root:not([data-theme="dark"]) .brand-description,
+      :root:not([data-theme="dark"]) .brand-version,
+      :root:not([data-theme="dark"]) .subtitle,
+      :root:not([data-theme="dark"]) .note { color: #5c4c3a; }
+      :root:not([data-theme="dark"]) .eyebrow,
+      :root:not([data-theme="dark"]) .guide-link { color: #9a5d12; }
+      :root:not([data-theme="dark"]) .status { border-color: #d8ccb8; background: #fffaf2; color: #2a2016; }
+      :root:not([data-theme="dark"]) .panel { background: #fffaf2; border-color: #d8ccb8; color: #2a2016; }
+      :root:not([data-theme="dark"]) label { color: #47392a; }
+      :root:not([data-theme="dark"]) input[type="number"],
+      :root:not([data-theme="dark"]) select,
+      :root:not([data-theme="dark"]) button { background: #f1e8da; border-color: #d8ccb8; color: #2a2016; }
+      :root:not([data-theme="dark"]) button:hover:not(:disabled) { background: #e6d9c5; border-color: #b8731b; }
+      :root:not([data-theme="dark"]) button.primary { background: #b8731b; border-color: #b8731b; color: #ffffff; }
+      :root:not([data-theme="dark"]) .dps-actions button.ok { background: #3f6e2d; border-color: #3f6e2d; color: #ffffff; }
+      :root:not([data-theme="dark"]) .dps-actions button.danger { background: #a83829; border-color: #a83829; color: #ffffff; }
+      :root:not([data-theme="dark"]) .dps-meter { background: #f8f3eb; border-color: #d8ccb8; }
+      :root:not([data-theme="dark"]) .dps-canvas-wrap { background: #fffaf2; border-color: #d8ccb8; }
+      :root:not([data-theme="dark"]) .dps-table-wrap { border-color: #d8ccb8; }
+      :root:not([data-theme="dark"]) .dps-table th { background: #f1e8da; color: #2a2016; }
+      :root:not([data-theme="dark"]) .dps-table th,
+      :root:not([data-theme="dark"]) .dps-table td { border-bottom-color: #e6d9c5; }
+      :root:not([data-theme="dark"]) .dps-tabs { background: #f1e8da; border-color: #d8ccb8; }
+      :root:not([data-theme="dark"]) .dps-tabs button { color: #5c4c3a; }
+      :root:not([data-theme="dark"]) .dps-tabs button[aria-selected="true"] { background: #fffaf2; border-color: #b8731b; color: #9a5d12; }
+      :root:not([data-theme="dark"]) .dps-alert { background: #fdf0ed; border-color: #d96552; color: #8c2d20; }
+    }
+    .dps-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+    .dps-actions button.danger { background: #8c2d20; border-color: #d96552; color: #fff; }
+    .dps-actions button.ok { background: #355d26; border-color: #86b86b; color: #fff; }
+    .dps-alert { background: rgba(217,101,82,0.14); border: 1px solid rgba(217,101,82,0.55); border-radius: 8px; padding: 0.55rem 0.75rem; margin-top: 0.6rem; font-size: 0.86rem; }
+    .dps-canvas-wrap { background: #14100b; border: 1px solid #3c3022; border-radius: 10px; padding: 0.5rem; }
+    #dps-plot { width: 100%; height: 340px; display: block; }
+    .dps-table-wrap { max-height: 260px; overflow: auto; margin-top: 0.8rem; border: 1px solid #3c3022; border-radius: 8px; }
+    .dps-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+    .dps-table th, .dps-table td { padding: 0.35rem 0.55rem; text-align: right; border-bottom: 1px solid rgba(244,237,226,0.08); }
+    .dps-table th { position: sticky; top: 0; background: #1f1912; text-align: right; }
+  </style>
+  <script type="module" src="branding.js"></script>
+  <script type="module" src="dps150.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img class="brand-icon" src="assets/firefly-icon.png" alt="" width="44" height="44">
+      <div class="brand-copy">
+        <div class="brand-name">Firefly <small class="brand-version" aria-label="Application version"></small></div>
+        <p class="brand-description">Standalone FNIRSI DPS-150 / DPS-150P WebSerial power supply &amp; curve tracer (no camera required).</p>
+      </div>
+    </div>
+    <div class="dps-header-actions">
+      <button id="dps-demo" class="demo-toggle" type="button" aria-pressed="false" title="Simulate FNIRSI DPS-150P with a 330 Ohm PCB load (10 mA @ 3.3 V) and 1 mF capacitor without USB hardware">Demo Mode</button>
+      <button id="dps-theme" type="button" title="Toggle light / dark theme">Light mode</button>
+      <a class="guide-link" href="info.html#wiring" target="_blank" rel="noopener">Wiring guide</a>
+      <a class="guide-link" href="./">Back to Thermal / Lock-In</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="dps-demo-banner" class="demo-banner" role="status" hidden><strong>SIMULATED DEMO MODE (NO HARDWARE)</strong> &mdash; Virtual FNIRSI DPS-150P driving the simulated 330 &Omega; PCB load (10.0 mA @ 3.30 V, 33 mW) for I-V / time-series and a 1.00 mF capacitor in Capacitance mode.</div>
+    <section class="heading">
+      <div><p class="subtitle">WebSerial USB CDC (VID 0x2E3C / PID 0x5740) &middot; 0&ndash;30 V &middot; 0&ndash;5 A &middot; 150 W max</p></div>
+      <div id="dps-status" class="status" role="status" aria-live="polite">Disconnected</div>
+    </section>
+
+    <div class="dps-layout">
+      <aside>
+        <section class="panel">
+          <p class="eyebrow">1. CONNECTION (USB / WIRELESS BRIDGE)</p>
+          <p id="dps-webserial-note" class="note">Connect the DPS-150 / DPS-150P via its Micro-USB <code>PC</code> port (direct USB or ESP32-S3 USB-OTG bridge) AND connect 5&ndash;30 V upstream power to <code>PD / DC IN</code> (avoiding <code>LVP</code>). Works standalone in Chrome or Edge without a camera or local server. <a class="guide-link" href="info.html#wiring" target="_blank" rel="noopener">See DPS-150P, ESP32-S3 OTG &amp; Pico W wiring diagrams &rarr;</a></p>
+          <div style="margin-top:0.55rem;">
+            <label for="dps-transport-mode">Connection link</label>
+            <select id="dps-transport-mode">
+              <option value="usb">USB (WebSerial)</option>
+              <option value="ble">Bluetooth LE (ESP32-S3 OTG)</option>
+              <option value="ws">Wi-Fi (ESP32-S3 WebSocket)</option>
+            </select>
+          </div>
+          <div id="dps-ws-url-wrap" hidden style="margin-top:0.45rem;">
+            <label for="dps-ws-url">ESP32-S3 WebSocket URL</label>
+            <input id="dps-ws-url" type="url" maxlength="160" placeholder="ws://192.168.4.1/ws?token=..." autocomplete="off">
+          </div>
+          <div class="dps-actions">
+            <button id="dps-connect" class="primary">Connect DPS-150</button>
+            <button id="dps-reconnect" disabled>Reconnect</button>
+            <button id="dps-disconnect" disabled>Disconnect</button>
+          </div>
+          <label class="dps-check"><input id="dps-autoreconnect" type="checkbox" checked> Auto-reconnect known DPS-150 on page load / USB replug</label>
+          <p id="dps-identity" class="note" role="status">Not connected.</p>
+          <div id="dps-warning" class="dps-alert" role="alert" hidden></div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">2. VOLTAGE &amp; CURRENT SOURCE</p>
+          <div class="dps-grid-2">
+            <div>
+              <label for="dps-vset">Voltage (V)</label>
+              <input id="dps-vset" type="number" min="0" max="30" step="0.01" value="1.00">
+              <input id="dps-vset-slider" class="dps-slider" type="range" min="0" max="30" step="0.05" value="1.00" aria-label="Voltage slider">
+            </div>
+            <div>
+              <label for="dps-iset">Compliance / Current limit (A)</label>
+              <input id="dps-iset" type="number" min="0.001" max="5" step="0.001" value="0.100">
+              <input id="dps-iset-slider" class="dps-slider" type="range" min="0.01" max="5" step="0.01" value="0.10" aria-label="Current compliance slider">
+            </div>
+          </div>
+          <div class="dps-grid-2" style="margin-top:0.5rem;">
+            <div>
+              <label for="dps-opp">Power limit / OPP (W)</label>
+              <input id="dps-opp" type="number" min="1" max="150" step="1" value="50">
+              <input id="dps-opp-slider" class="dps-slider" type="range" min="1" max="150" step="1" value="50" aria-label="Power limit slider">
+            </div>
+            <div>
+              <label for="dps-poll">Live poll (ms)</label>
+              <input id="dps-poll" type="number" min="150" max="2000" step="50" value="250">
+            </div>
+          </div>
+          <label class="dps-check"><input id="dps-live-apply" type="checkbox"> Live-apply slider changes on release (while Output is ON)</label>
+          <div class="dps-actions">
+            <button id="dps-apply" disabled>Apply V / I / OPP</button>
+            <button id="dps-on" class="ok" disabled>Output ON</button>
+            <button id="dps-off" class="danger" disabled>Output OFF</button>
+          </div>
+          <div class="dps-actions">
+            <button id="dps-rec-start" class="primary" disabled>Record I(t)</button>
+            <button id="dps-rec-stop" class="danger" disabled>Stop Record</button>
+            <button id="dps-rec-csv" disabled>Download I(t) CSV</button>
+          </div>
+          <p id="dps-rec-status" class="note" role="status">Time-series recorder idle. Default: 1.00 V, 100 mA compliance.</p>
+          <p class="note">Buck converter: requested voltage cannot exceed the current input voltage (V<sub>in</sub>). Output OFF is attempted automatically on disconnect or page close, but software is not a hardware interlock.</p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">3. CHARACTERIZATION MODE (CURVE TRACER / CAPACITANCE)</p>
+          <div class="dps-tabs" role="tablist" aria-label="Characterization mode">
+            <button id="mode-iv" role="tab" aria-selected="true" type="button">I-V Curve Tracer</button>
+            <button id="mode-cap" role="tab" aria-selected="false" type="button">Capacitance (CC Charge)</button>
+          </div>
+
+          <div id="panel-iv">
+            <div class="dps-grid-2">
+              <div><label for="ct-start">Start V (V)</label><input id="ct-start" type="number" min="0" max="30" step="0.1" value="0.0"></div>
+              <div>
+                <label for="ct-stop">Stop V (V)</label>
+                <input id="ct-stop" type="number" min="0.1" max="30" step="0.1" value="5.0">
+                <input id="ct-stop-slider" class="dps-slider" type="range" min="0.1" max="30" step="0.1" value="5.0" aria-label="Curve trace stop voltage slider">
+              </div>
+            </div>
+            <div class="dps-grid-2" style="margin-top:0.5rem;">
+              <div><label for="ct-steps">Steps</label><input id="ct-steps" type="number" min="3" max="101" step="1" value="21"></div>
+              <div>
+                <label for="ct-imax">Compliance / Max current (A)</label>
+                <input id="ct-imax" type="number" min="0.001" max="5" step="0.01" value="1.00">
+                <input id="ct-imax-slider" class="dps-slider" type="range" min="0.01" max="5" step="0.01" value="1.00" aria-label="Curve trace compliance slider">
+              </div>
+            </div>
+            <div class="dps-grid-2" style="margin-top:0.5rem;">
+              <div><label for="ct-pmax">Max power cap (W)</label><input id="ct-pmax" type="number" min="0.5" max="150" step="0.5" value="50.0"></div>
+              <div><label for="ct-settle">Settle per step (ms, 300 rec.)</label><input id="ct-settle" type="number" min="100" max="2000" step="50" value="300"></div>
+            </div>
+            <div class="dps-actions">
+              <button id="ct-run" class="primary" disabled>Run Curve Trace</button>
+              <button id="ct-abort" class="danger" disabled>Abort &amp; OFF</button>
+              <button id="ct-csv" disabled>Download CSV</button>
+            </div>
+            <p id="ct-status" class="note" role="status">Ready to trace. Recommended settle is 300 ms/step (0.000 V telemetry lag); 200 ms is faster (~0.6% bias).</p>
+          </div>
+
+          <div id="panel-cap" hidden>
+            <div class="dps-grid-2">
+              <div>
+                <label for="cap-target">Target capacitance (&mu;F)</label>
+                <input id="cap-target" type="number" min="10" max="1000000" step="10" value="100">
+              </div>
+              <div>
+                <label for="cap-vtarget">Charge voltage (V)</label>
+                <input id="cap-vtarget" type="number" min="1" max="30" step="0.5" value="10.0">
+                <input id="cap-vtarget-slider" class="dps-slider" type="range" min="1" max="30" step="0.5" value="10.0" aria-label="Capacitance charge voltage slider">
+              </div>
+            </div>
+            <div class="dps-grid-2" style="margin-top:0.5rem;">
+              <div>
+                <label for="cap-time">Target charge time (s)</label>
+                <input id="cap-time" type="number" min="0.5" max="30" step="0.5" value="2.0">
+              </div>
+              <div>
+                <label for="cap-icharge">Auto charge current (mA)</label>
+                <input id="cap-icharge" type="number" min="1" max="5000" step="1" value="1">
+              </div>
+            </div>
+            <div class="dps-actions">
+              <button id="cap-run" class="primary" disabled>Measure Capacitance</button>
+              <button id="cap-abort" class="danger" disabled>Abort &amp; Discharge</button>
+              <button id="cap-csv" disabled>Download CSV</button>
+            </div>
+            <p id="cap-status" class="note" role="status">Discharges to 0 V, charges at constant current I<sub>charge</sub>, fits linear slope dV/dt (15%&ndash;85% of V<sub>target</sub>), computes C = I / (dV/dt), then safely discharges back to 0 V and turns OFF. Note: DPS-150P internal output capacitance is in parallel with the DUT (minimum I<sub>charge</sub> is 1 mA).</p>
+          </div>
+        </section>
+      </aside>
+
+      <div>
+        <section class="panel">
+          <p class="eyebrow">LIVE TELEMETRY</p>
+          <div class="dps-readouts">
+            <div class="dps-meter"><small>Output Voltage</small><strong id="m-vout">-- V</strong></div>
+            <div class="dps-meter"><small>Output Current</small><strong id="m-iout">-- A</strong></div>
+            <div class="dps-meter"><small>Output Power</small><strong id="m-pout">-- W</strong></div>
+            <div class="dps-meter"><small>Input Voltage (V<sub>in</sub>)</small><strong id="m-vin">-- V</strong></div>
+            <div class="dps-meter"><small>Mode / State</small><strong id="m-state">OFF</strong></div>
+            <div class="dps-meter"><small>Temp / Protection</small><strong id="m-temp">-- &deg;C</strong></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">I-V CURVE &amp; RESISTANCE FIT</p>
+          <p id="ct-fit" class="note" role="status">Run a curve trace to plot measured current vs voltage and fit resistance.</p>
+          <div class="dps-canvas-wrap">
+            <canvas id="dps-plot" width="760" height="340" aria-label="Measured current versus voltage curve"></canvas>
+          </div>
+          <div class="dps-table-wrap">
+            <table class="dps-table">
+              <thead>
+                <tr><th>#</th><th>V<sub>set</sub> (V)</th><th>V<sub>out</sub> (V)</th><th>I<sub>out</sub></th><th>P<sub>out</sub> (W)</th><th>V/I</th><th>Mode</th></tr>
+              </thead>
+              <tbody id="ct-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <details class="panel" id="dps-stats">
+          <summary style="cursor:pointer; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; font-size:0.82rem;">Info &amp; Bench Characterization (Verified with Industry-Standard SMU)</summary>
+          <p class="note" style="margin-top:0.6rem;">Measured on FNIRSI DPS-150P (HW V1.0, FW V1.6, 20.1 V USB-PD input) against a calibrated industry-standard SMU acting as high-speed voltmeter (~1024 S/s, NPLC 0.01) and active sink / NPLC 1 reference. Use these figures to judge settling time, modulation speed, measurement range, and stability.</p>
+
+          <h3>1. Switching &amp; ramping times</h3>
+          <div class="dps-table-wrap">
+            <table class="dps-table">
+              <thead>
+                <tr><th style="text-align:left">Transition</th><th>Load</th><th>Rise 10&ndash;90%</th><th>Fall 90&ndash;10%</th><th>USB bracket</th><th>Final OFF V</th></tr>
+              </thead>
+              <tbody>
+                <tr><td style="text-align:left"><code>set_voltage(0 &harr; 5 V)</code></td><td>No-load (high-Z SMU)</td><td>13.7 ms</td><td>53.7 ms</td><td>5.1&ndash;8.7 ms</td><td>0.001 V</td></tr>
+                <tr><td style="text-align:left"><code>set_voltage(0 &harr; 5 V)</code></td><td>10.03 &Omega; resistor (~0.5 A)</td><td>13.7 ms</td><td>15.6 ms</td><td>5.1&ndash;8.7 ms</td><td>&minus;0.001 V</td></tr>
+                <tr><td style="text-align:left"><code>set_voltage(1 &harr; 5 V)</code></td><td>200 mA active sink</td><td>12.7 ms</td><td>12.7 ms</td><td>5.1&ndash;8.7 ms</td><td>&mdash;</td></tr>
+                <tr><td style="text-align:left"><code>output(OFF &harr; ON @ 5 V)</code></td><td>No-load (high-Z SMU)</td><td>13.7 ms</td><td>50.8 ms</td><td>6.5&ndash;7.7 ms</td><td>0.001 V</td></tr>
+                <tr><td style="text-align:left">Curve-trace step settle</td><td>10.03 &Omega; (0&ndash;15 V, 21 pts)</td><td colspan="4"><strong>300 ms/step:</strong> 0.000 V lag, R = 10.054 &Omega; (R&sup2; = 0.99984). <strong>200 ms:</strong> 0.28 V lag (+0.6%). <strong>100 ms:</strong> 0.78 V lag (+1.5%). <strong>20 ms:</strong> 4.14 V lag (+15%). Zero trips with OVP/OCP/OPP headroom.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>2. Voltage, current &amp; resistance measurement limits (2&ndash;20 V, 0&ndash;0.9 A)</h3>
+          <div class="dps-table-wrap">
+            <table class="dps-table">
+              <thead>
+                <tr><th style="text-align:left">Metric</th><th>Range tested</th><th>Measured error (DPS &minus; SMU)</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td style="text-align:left">No-load voltage accuracy</td><td>2.0 &ndash; 18.0 V (0 A)</td><td>+1.9 to +9.4 mV</td><td>Within FNIRSI &le;0.1% + 10 mV spec</td></tr>
+                <tr><td style="text-align:left">Loaded voltage drop</td><td>0.01 &ndash; 0.90 A</td><td>+0.324 &Omega; &times; I</td><td>2-wire banana lead resistance (no remote sense)</td></tr>
+                <tr><td style="text-align:left">Current accuracy (low)</td><td>0 &ndash; 10 mA</td><td>+0.08 to +0.41 mA</td><td>True &mu;A range: 15 nA RMS noise (0.015 &mu;A std at 24.3 &mu;A)</td></tr>
+                <tr><td style="text-align:left">Current accuracy (main)</td><td>50 &ndash; 900 mA</td><td>&minus;0.91 to &minus;1.55 mA</td><td>Steady ~&minus;1.2 mA offset (&le;0.1% + 5 mA spec)</td></tr>
+                <tr><td style="text-align:left">10.03 &Omega; 50 W resistor fit</td><td>0 &ndash; 20 V (up to 39.3 W)</td><td>R = 10.054 &Omega; (R&sup2; = 0.999999)</td><td>Slope fit removes zero-current offset</td></tr>
+                <tr><td style="text-align:left">High-ohmic resistance (up to ~1 M&Omega;)</td><td>840 k&Omega; @ 20.1 V (N = 200)</td><td>R = 828.2 k&Omega; (24.27 &mu;A, std 15 nA)</td><td>Resistance measurements up to ~1 M&Omega; are supported (t &gt; 21,000)</td></tr>
+                <tr><td style="text-align:left">Open-circuit noise floor</td><td>0 &ndash; 20 V, leads open (N = 105 / 200)</td><td>mean 5.7 nA, std 17.1 nA, peak 95 nA</td><td>Open detection triggers below 0.30 &mu;A (~3&times; open peak) or conductance t &lt; 3</td></tr>
+                <tr><td style="text-align:left">Capacitance (CC charge)</td><td>100 &mu;F / 100 V (0&ndash;15 V)</td><td>101.2 &mu;F (R&sup2; &ge; 0.999)</td><td>Requires &ge;5 mA CC set current &amp; zero-offset subtraction</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>3. Long-term stability (into 10.03 &Omega; resistor, reference SMU voltmeter NPLC 1)</h3>
+          <div class="dps-table-wrap">
+            <table class="dps-table">
+              <thead>
+                <tr><th style="text-align:left">Operating point</th><th>Duration (N)</th><th>SMU V mean</th><th>V std (RMS)</th><th>V peak-to-peak</th><th>V drift</th><th>DPS I std / p2p</th><th>Temp</th></tr>
+              </thead>
+              <tbody>
+                <tr><td style="text-align:left">5.0 V / ~0.50 A (2.5 W)</td><td>60 s (164)</td><td>4.96419 V</td><td>0.069 mV</td><td>0.477 mV</td><td>+0.065 mV/min</td><td>0.21 mA / 1.16 mA</td><td>27.5 &rarr; 28.0 &deg;C</td></tr>
+                <tr><td style="text-align:left">10.0 V / ~1.00 A (10 W)</td><td>30 s (82)</td><td>9.93539 V</td><td>0.099 mV</td><td>0.507 mV</td><td>&minus;0.152 mV/min</td><td>0.25 mA / 1.23 mA</td><td>28.0 &rarr; 28.4 &deg;C</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note"><strong>Recommended Firefly lock-in limits:</strong> up to <strong>1.0 Hz</strong> maximum modulation frequency (<strong>&le; 0.1 Hz</strong> for phase accuracy within ~2&deg;). Buck headroom: output cannot exceed V<sub>in</sub> (~0.27 V dropout at 2 A).</p>
+        </details>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+-r requirements-web.txt
+pyinstaller==6.17.0
+pillow>=11,<13
+libusb-package>=1,<2

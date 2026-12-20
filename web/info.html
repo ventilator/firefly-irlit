@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Firefly | Engineering guide &amp; measured sensitivity</title>
+  <link rel="icon" type="image/png" href="assets/firefly-icon.png">
+  <link rel="stylesheet" href="info.css">
+  <script type="module" src="branding.js"></script>
+  <script type="module" src="info.js"></script>
+</head>
+<body>
+  <header><div class="brand"><img class="brand-icon" src="assets/firefly-icon.png" alt="" width="44" height="44">Firefly <small class="brand-version" aria-label="Application version"></small><span>THERMAL LAB</span></div><a class="guide-link" href="./">Back to acquisition</a></header>
+  <main class="guide">
+    <p class="eyebrow">ENGINEERING GUIDE &amp; MEASURED CASE STUDY</p>
+    <h1>Lock-in thermography: from milliwatts across a diode knee to a localized hotspot.</h1>
+    <p class="lead">Measured results first, then hardware wiring, physics, browser-native Rust/WebAssembly signal processing, and lock-in mathematics. Opening this guide never connects to the camera or energizes a sample.</p>
+
+    <section id="results" class="panel" aria-labelledby="results-title">
+      <h2 id="results-title">1. What the Yellow LED with series resistor experiment established</h2>
+      <p>A <strong>yellow indicator LED (~590 nm) wired in series with an ~83.5 &Omega; current-limiting resistor</strong> was modulated with 50% duty square-wave voltage at <strong>0.1 Hz for 10 cycles (100 s, ~2509 frames)</strong> using a USB-controlled <strong>FNIRSI DPS-150P</strong> DC supply and a <strong>T2S+ 256&times;192</strong> uncooled microbolometer. Comparing <strong>2.0 V</strong> (right on the forward turn-on knee) against <strong>3.0 V</strong> (1.0 V above the knee, 20 mA current ceiling) illustrates why non-linear semiconductor loads require pre-run I-V verification rather than blind low-voltage excitation:</p>
+      <div class="cards">
+        <div class="card"><strong>40.75 mW ON</strong><p>Measured ON power at 3.0 V setpoint (2.946 V, 13.83 mA; 20.37 mW time-averaged at 50% duty).</p></div>
+        <div class="card"><strong>SNR 130.1</strong><p>Peak per-pixel SNR at hotspot (81, 73) in 100 s at 3.0 V (11.53 ADC peak fundamental amplitude).</p></div>
+        <div class="card"><strong>28.6&times; gain</strong><p>Hotspot amplitude increase from 2.0 V (0.40 ADC, SNR 4.03) to 3.0 V (+1.0 V across the LED knee).</p></div>
+      </div>
+      <div class="table-scroll"><table>
+        <caption>Measured 100 s (10-cycle, 0.1 Hz) lock-in comparison on the same Yellow LED with series resistor sample.</caption>
+        <thead><tr><th>Setpoint</th><th>Regime</th><th>ON current</th><th>ON power</th><th>Average power</th><th>Hotspot amplitude</th><th>Hotspot SNR</th><th>Pixels SNR &ge; 10</th></tr></thead>
+        <tbody>
+          <tr><td>2.0 V</td><td>Forward turn-on knee</td><td>1.92 mA</td><td>3.74 mW</td><td>1.87 mW</td><td>0.40 ADC</td><td>4.03</td><td>0</td></tr>
+          <tr><td>3.0 V</td><td>Linear series-R regime</td><td>13.83 mA</td><td>40.75 mW</td><td>20.37 mW</td><td>11.53 ADC</td><td>130.06</td><td>323</td></tr>
+        </tbody>
+      </table></div>
+      <p>Below <strong>1.65 V</strong>, forward current stays below <strong>16 &mu;A (&lt;0.03 mW)</strong> and produces zero detectable heating. At <strong>2.0 V</strong>, electrical ON power is only ~3.74 mW (a substantial fraction of which leaves optically as yellow light rather than lattice heat), leaving the hotspot right at the 100 s detection boundary (0.40 ADC, SNR 4.03). Stepping to <strong>3.0 V / 20 mA</strong> places ~1.1 V across the series resistor and ~1.9 V across the LED junction, yielding an unmistakable 323-pixel coherent thermal signature (peak phase lag <strong>+45.7&deg;</strong>) in 100 seconds.</p>
+    </section>
+
+    <section id="recommendations" class="panel">
+      <h2>2. Recommended target voltage, current limit, frequency and integration time</h2>
+      <p class="callout"><strong>Default safe screening point (<code>3.0 V / 20 mA</code>, <code>0.1 Hz</code>, <code>10&ndash;30 cycles</code>):</strong> 3.0 V clears both silicon PN/Schottky knees (0.3&ndash;0.8 V) and visible LED / CMOS rail thresholds (1.8&ndash;2.2 V), while the <strong>20 mA compliance limit</strong> caps worst-case ON power into a dead short to <strong>60 mW (30 mW average at 50% duty)</strong>. Always run the 21-point I-V check before integrating to read actual V, I and P.</p>
+      <div class="equation" aria-label="Electrical power and diode-resistor operating point">
+        P<sub>ON</sub> = V<sub>measured</sub>I<sub>measured</sub> &emsp;
+        P<sub>average</sub> &asymp; D P<sub>ON</sub>, &nbsp;D = 0.5<br>
+        I<sub>LED+R</sub>(V) &asymp; max(0, (V &minus; V<sub>knee</sub>) / R<sub>series</sub>) &emsp;
+        t<sub>integration</sub> = N<sub>cycles</sub> / f<br>
+        <small>Use watts, volts, amperes and ohms. Two-wire V/I includes leads and contacts (~0.3 &Omega;) and is not a four-wire Kelvin resistance. On light-emitting devices, thermal dissipation is P<sub>ON</sub> minus radiated optical power.</small>
+      </div>
+      <p><strong>Compliance ceiling vs target voltage:</strong> if your sample is a low-impedance short (e.g. a 1 &Omega; solder bridge on a <em>Broken PCB</em>), the supply automatically enters constant-current compliance at 20 mA, collapsing terminal voltage to ~20 mV and dissipating ~0.4 mW locally at the short rather than delivering 3.0 V.</p>
+      <p><strong>Frequency choice:</strong> <strong>0.1 Hz</strong> (10 s period, ~250 frames/cycle at 25 fps) balances strong fundamental thermal swing against spatial spreading. Increase to <strong>0.2&ndash;0.5 Hz</strong> when tighter lateral localization is needed on conductive copper planes; drop to <strong>0.05 Hz</strong> only after camera warm-up when chasing sub-milliwatt dissipation.</p>
+    </section>
+
+    <nav aria-label="Engineering guide contents">
+      <a href="#wiring">Hardware &amp; wiring</a><a href="#case-study">Case study</a><a href="#physics">Physics</a><a href="#instrumentation">Signal chain</a>
+      <a href="#calibration">Calibration</a><a href="#mathematics">Lock-in formulas</a><a href="#uncertainty">Detection &amp; uncertainty</a>
+      <a href="#timing">Timing</a><a href="#workflow">Workflow &amp; exports</a><a href="#references">Implementation references</a>
+    </nav>
+
+    <section id="wiring" class="panel" aria-labelledby="wiring-title">
+      <h2 id="wiring-title">Hardware &amp; Wiring Guide: Direct DPS-150P, Direct Pico Toggling, Pico W &amp; ESP32-S3 USB-OTG Bridge</h2>
+      <p>Use the diagrams below to wire excitation sources cleanly without guesswork. Always verify polarity, voltage ceiling, and current limit before energizing a DUT.</p>
+
+      <h3 id="wiring-dps150">1. Direct FNIRSI DPS-150 / DPS-150P USB Connection (Windows, Linux &amp; Android)</h3>
+      <p>The FNIRSI DPS-150P has <strong>three separate port groups</strong>. Confusing the two USB receptacles on the rear/side is the most common setup mistake:</p>
+      <ul>
+        <li><strong><code>PD / DC IN (5&ndash;30 V)</code> (USB-C PD or DC barrel jack):</strong> <strong>Upstream power input ONLY</strong> (no serial data). Feed it from a USB-PD charger (9 V / 12 V / 20 V) or DC bench supply with at least <strong>~1 V headroom above your target DUT voltage</strong> (5 V USB-C input is fine for &le;3.8 V DUTs). If this port is unpowered, the screen still lights up from the PC cable, displays <strong><code>LVP</code> (Low Voltage Protection)</strong>, and refuses to turn on the output.</li>
+        <li><strong><code>PC</code> port (Micro-USB data, <code>VID 0x2E3C / PID 0x5740</code>, 115200 baud):</strong> USB CDC serial control &amp; V/I readback to Chrome/Edge on Windows or Linux (or Android via USB-C OTG adapter). Use a real <strong>data</strong> Micro-USB cable, not a charge-only cable.</li>
+        <li><strong><code>OUT+</code> (Red) / <code>OUT&minus;</code> (Black) 4 mm banana jacks:</strong> Regulated output to <code>DUT+</code> and <code>DUT&minus;</code>.</li>
+      </ul>
+      <figure class="wiring-diagram">
+        <svg viewBox="0 0 880 230" role="img" aria-label="Direct FNIRSI DPS-150P USB and power wiring diagram">
+          <rect x="16" y="22" width="215" height="78" rx="8" fill="#241d15" stroke="#c98a3b" stroke-width="1.5"/>
+          <text x="28" y="46" font-weight="700" fill="#f5ead9">USB-PD Charger / DC Supply</text>
+          <text x="28" y="66" fill="#e5be7d">5&ndash;30 V upstream power</text>
+          <text x="28" y="84" fill="#b8a58e">(V_in &ge; V_target + 1 V headroom)</text>
+
+          <rect x="16" y="128" width="215" height="80" rx="8" fill="#1e2419" stroke="#86b86b" stroke-width="1.5"/>
+          <text x="28" y="152" font-weight="700" fill="#f5ead9">PC or Android Host</text>
+          <text x="28" y="172" fill="#b7d8a3">Chrome / Edge WebSerial</text>
+          <text x="28" y="190" fill="#b8a58e">115200 baud CDC (0x2E3C:0x5740)</text>
+
+          <line x1="231" y1="61" x2="338" y2="61" stroke="#e0a445" stroke-width="3"/>
+          <polygon points="338,61 328,55 328,67" fill="#e0a445"/>
+          <text x="242" y="51" fill="#f3cf88">USB-C PD or DC barrel</text>
+
+          <line x1="231" y1="168" x2="338" y2="168" stroke="#86b86b" stroke-width="3"/>
+          <polygon points="338,168 328,162 328,174" fill="#86b86b"/>
+          <text x="242" y="158" fill="#b7d8a3">USB data cable &rarr; PC</text>
+
+          <rect x="340" y="20" width="255" height="188" rx="10" fill="#211b14" stroke="#8a7256" stroke-width="2"/>
+          <text x="358" y="46" font-weight="700" fill="#f7efe2">FNIRSI DPS-150 / DPS-150P</text>
+          <rect x="352" y="56" width="118" height="32" rx="5" fill="#2e2315" stroke="#e0a445"/>
+          <text x="360" y="76" fill="#f3cf88">PD / DC IN</text>
+          <rect x="352" y="150" width="118" height="32" rx="5" fill="#1d2618" stroke="#86b86b"/>
+          <text x="360" y="170" fill="#b7d8a3">PC (Micro-USB)</text>
+          <text x="358" y="114" fill="#e89a84">Missing PD/DC &rArr; LVP alarm!</text>
+          <rect x="500" y="64" width="82" height="34" rx="5" fill="#361c17" stroke="#d96552"/>
+          <text x="514" y="85" font-weight="700" fill="#f7c7be">OUT +</text>
+          <rect x="500" y="128" width="82" height="34" rx="5" fill="#262019" stroke="#9e8d78"/>
+          <text x="514" y="149" font-weight="700" fill="#dfd4c5">OUT &minus;</text>
+
+          <line x1="582" y1="81" x2="698" y2="81" stroke="#d96552" stroke-width="3"/>
+          <polygon points="698,81 688,75 688,87" fill="#d96552"/>
+          <text x="598" y="71" fill="#f2b2a6">4 mm Red (V_target / 0 V)</text>
+
+          <line x1="582" y1="145" x2="698" y2="145" stroke="#9e8d78" stroke-width="3"/>
+          <text x="606" y="165" fill="#dfd4c5">4 mm Black (Return)</text>
+
+          <rect x="700" y="48" width="164" height="130" rx="10" fill="#261d16" stroke="#d97736" stroke-width="1.8"/>
+          <text x="718" y="76" font-weight="700" fill="#f7efe2">Sample / DUT</text>
+          <text x="718" y="98" fill="#f0b68c">DUT+ &amp; DUT&minus; pads</text>
+          <text x="718" y="124" fill="#c7b8a3">Imaged from above</text>
+          <text x="718" y="144" fill="#c7b8a3">by T2S+ IR camera</text>
+        </svg>
+        <figcaption><strong>Direct USB setup:</strong> connect <em>both</em> <code>PD / DC IN</code> (power stage input) and <code>PC</code> (Micro-USB serial control). Select <code>FNIRSI DPS-150 / DPS-150P (USB)</code> in Firefly.</figcaption>
+      </figure>
+
+      <h3 id="wiring-pico-direct">2. Direct Pico W / Pico 2 W Toggling (Wireless BLE &amp; Wi-Fi STA &mdash; No Bench PSU Needed)</h3>
+      <p>With the bundled MicroPython v1.29.0 + Firefly <code>main.py</code> firmware (flashed directly from <strong>Pico / Pico W flasher &amp; wireless setup</strong> on the main page), a Pico W or Pico 2 W toggles the sample over USB, Bluetooth LE (<code>Firefly-Pico-xxxx</code>), or authenticated Wi-Fi WebSocket:</p>
+      <div class="wiring-grid">
+        <div class="wiring-box">
+          <h4>Option 2A &mdash; 3.3 V / ~2 mA Direct GPIO (1 resistor)</h4>
+          <p>For low-power lock-in screening (&le;7 mW) with minimal parts: wire <strong><code>GP15 (Pin 20)</code> &rarr; <code>1.5 k&Omega;</code> series resistor &rarr; <code>DUT+</code></strong>, and <strong><code>GND (Pin 38)</code> &rarr; <code>DUT&minus;</code></strong>. Even into a dead short, the <code>1.5 k&Omega;</code> resistor limits GPIO current to <strong>2.2 mA</strong>. Stock <code>PicoSwitch</code> firmware requires an <code>INA226</code> at <code>0x40</code> on <code>GP4/GP5</code> before enabling <code>OUTP ON</code>.</p>
+        </div>
+        <div class="wiring-box">
+          <h4>Option 2B &mdash; 5 V <code>PicoSwitch</code> (up to 500 mA + INA226 trip)</h4>
+          <p>Switches 5 V USB <code>VBUS (Pin 40)</code> through an <code>INA226</code> (<code>0.1 &Omega;</code> shunt, I&sup2;C <code>0x40</code> on <code>GP4 SDA Pin 6</code> / <code>GP5 SCL Pin 7</code>) and an active-high load switch / P-MOSFET driver on <code>GP15 (Pin 20)</code>. Include a <strong><code>100 k&Omega;</code> pull-down from <code>GP15</code> to <code>GND</code></strong> so the DUT stays strictly unpowered at boot.</p>
+        </div>
+      </div>
+      <figure class="wiring-diagram">
+        <svg viewBox="0 0 880 265" role="img" aria-label="Direct Pico W GPIO 3.3 V resistor drive and 5 V PicoSwitch INA226 wiring diagram">
+          <rect x="14" y="14" width="414" height="236" rx="10" fill="#1a1510" stroke="#4a3d2e" stroke-width="1.5"/>
+          <text x="28" y="38" font-weight="700" fill="#e0a445">2A. Low-Power 3.3 V Direct GPIO (~2.2 mA max)</text>
+
+          <rect x="28" y="56" width="160" height="174" rx="8" fill="#1e2519" stroke="#86b86b" stroke-width="1.6"/>
+          <text x="40" y="80" font-weight="700" fill="#eef5e8">Pico W / Pico 2 W</text>
+          <text x="40" y="100" fill="#b7d8a3">Wi-Fi STA + BLE NUS</text>
+          <text x="40" y="132" fill="#f2eadf">GP15 (Pin 20) &bull;</text>
+          <text x="40" y="164" fill="#b5a48f">GP4/GP5 (6/7) I&sup2;C</text>
+          <text x="40" y="202" fill="#dfd4c5">GND  (Pin 38) &bull;</text>
+
+          <line x1="188" y1="128" x2="224" y2="128" stroke="#e0a445" stroke-width="2.5"/>
+          <rect x="224" y="114" width="84" height="28" rx="4" fill="#2e2315" stroke="#e0a445" stroke-width="1.6"/>
+          <text x="236" y="132" font-weight="700" fill="#f3cf88">1.5 k&Omega;</text>
+          <line x1="308" y1="128" x2="338" y2="128" stroke="#d96552" stroke-width="2.5"/>
+
+          <line x1="188" y1="198" x2="338" y2="198" stroke="#9e8d78" stroke-width="2.5"/>
+
+          <rect x="338" y="104" width="76" height="114" rx="8" fill="#261d16" stroke="#d97736" stroke-width="1.6"/>
+          <text x="352" y="132" font-weight="700" fill="#f7efe2">DUT+</text>
+          <text x="350" y="164" fill="#f0b68c">&le;7.3 mW</text>
+          <text x="352" y="202" font-weight="700" fill="#dfd4c5">DUT&minus;</text>
+
+          <rect x="448" y="14" width="418" height="236" rx="10" fill="#1a1510" stroke="#4a3d2e" stroke-width="1.5"/>
+          <text x="462" y="38" font-weight="700" fill="#e0a445">2B. 5 V PicoSwitch (INA226 + High-Side Switch, &le;500 mA)</text>
+
+          <rect x="462" y="56" width="142" height="178" rx="8" fill="#1e2519" stroke="#86b86b" stroke-width="1.6"/>
+          <text x="472" y="78" font-weight="700" fill="#eef5e8">Pico W / 2 W</text>
+          <text x="472" y="102" fill="#f2b2a6">VBUS (Pin 40)</text>
+          <text x="472" y="128" fill="#e5be7d">GP4/5 (Pin 6/7)</text>
+          <text x="472" y="154" fill="#f3cf88">3V3  (Pin 36)</text>
+          <text x="472" y="182" fill="#f3cf88">GP15 (Pin 20)</text>
+          <text x="472" y="214" fill="#dfd4c5">GND  (Pin 38)</text>
+
+          <rect x="632" y="64" width="118" height="68" rx="6" fill="#261f17" stroke="#c98a3b" stroke-width="1.5"/>
+          <text x="642" y="84" font-weight="700" fill="#f5ead9">INA226 (0x40)</text>
+          <text x="642" y="102" fill="#e5be7d">0.1 &Omega; shunt</text>
+          <text x="642" y="120" fill="#e5be7d">SDA/SCL + VBUS</text>
+
+          <rect x="632" y="148" width="118" height="60" rx="6" fill="#2e2315" stroke="#e0a445" stroke-width="1.5"/>
+          <text x="640" y="168" font-weight="700" fill="#f5deb0">High-Side SW</text>
+          <text x="640" y="186" fill="#f3cf88">EN + 100 k&Omega; &darr;</text>
+          <text x="640" y="201" fill="#b5a48f">pull-down GND</text>
+
+          <line x1="604" y1="96" x2="632" y2="96" stroke="#d96552" stroke-width="2.5"/>
+          <line x1="604" y1="122" x2="632" y2="116" stroke="#c98a3b" stroke-width="2"/>
+          <line x1="691" y1="132" x2="691" y2="148" stroke="#d96552" stroke-width="2.5"/>
+          <line x1="604" y1="178" x2="632" y2="178" stroke="#e0a445" stroke-width="2.2"/>
+          <line x1="604" y1="212" x2="778" y2="212" stroke="#9e8d78" stroke-width="2.5"/>
+          <line x1="750" y1="174" x2="778" y2="174" stroke="#d96552" stroke-width="2.5"/>
+
+          <rect x="778" y="148" width="74" height="82" rx="8" fill="#261d16" stroke="#d97736" stroke-width="1.6"/>
+          <text x="792" y="176" font-weight="700" fill="#f7efe2">DUT+</text>
+          <text x="792" y="214" font-weight="700" fill="#dfd4c5">DUT&minus;</text>
+        </svg>
+        <figcaption><strong>Direct Pico W excitation:</strong> left shows current-limited 3.3 V GPIO drive; right shows 5 V <code>PicoSwitch</code> with hardware <code>100 k&Omega;</code> gate pull-down and <code>INA226</code> over-current latch.</figcaption>
+      </figure>
+
+      <h3 id="wiring-pico-usb-host">3. Connecting a Pico W / Pico 2 W to the DPS-150P Over USB</h3>
+      <p class="callout caution"><strong>Why a plain passive OTG adapter alone is NOT enough:</strong> onboard Schottky diode <code>D1</code> on the Pico W blocks reverse 5 V flow out of the Micro-USB socket while the DPS-150P <code>PC</code> port supplies <strong>0 V</strong>. Use either a <strong>powered OTG Y-cable (Diagram 3A, zero soldering)</strong> or a <strong><code>Pico-PIO-USB</code> USB-A socket breakout on <code>GP16/GP17</code> (Diagram 3B)</strong> with C / TinyUSB Host bridge firmware.</p>
+
+      <figure class="wiring-diagram">
+        <svg viewBox="0 0 880 310" role="img" aria-label="Pico W to DPS-150P USB Host wiring: Powered OTG Y-cable vs Pico-PIO-USB GP16 GP17 breakout">
+          <rect x="14" y="12" width="852" height="134" rx="10" fill="#1a1510" stroke="#4a3d2e" stroke-width="1.5"/>
+          <text x="28" y="35" font-weight="700" fill="#e0a445">3A. Zero-Soldering Option: Powered Micro-USB OTG Y-Cable</text>
+
+          <rect x="28" y="52" width="150" height="78" rx="8" fill="#1e2519" stroke="#86b86b" stroke-width="1.6"/>
+          <text x="40" y="76" font-weight="700" fill="#eef5e8">Pico W / Pico 2 W</text>
+          <text x="40" y="96" fill="#b7d8a3">TinyUSB Host mode</text>
+          <text x="40" y="114" fill="#b5a48f">Diode D1 blocks VBUS out</text>
+
+          <rect x="228" y="48" width="184" height="84" rx="8" fill="#261f17" stroke="#e0a445" stroke-width="1.6"/>
+          <text x="240" y="70" font-weight="700" fill="#f5deb0">Powered OTG Y-Cable</text>
+          <text x="240" y="90" fill="#f3cf88">&bull; Micro-USB male &rarr; Pico</text>
+          <text x="240" y="107" fill="#f3cf88">&bull; USB-A power &larr; 5 V charger</text>
+          <text x="240" y="124" fill="#b7d8a3">&bull; USB-A socket &rarr; DPS PC</text>
+
+          <rect x="444" y="48" width="146" height="40" rx="6" fill="#2e2315" stroke="#e0a445"/>
+          <text x="454" y="72" fill="#f3cf88">5 V USB Charger (VBUS)</text>
+
+          <rect x="630" y="48" width="220" height="84" rx="8" fill="#211b14" stroke="#8a7256" stroke-width="1.8"/>
+          <text x="644" y="70" font-weight="700" fill="#f7efe2">FNIRSI DPS-150P</text>
+          <text x="644" y="92" fill="#b7d8a3">PC port &larr; USB data cable</text>
+          <text x="644" y="114" fill="#f3cf88">PD/DC IN &larr; 5&ndash;30 V PSU!</text>
+
+          <line x1="178" y1="90" x2="228" y2="90" stroke="#e0a445" stroke-width="3"/>
+          <line x1="444" y1="68" x2="412" y2="68" stroke="#d97736" stroke-width="2.6"/>
+          <line x1="412" y1="112" x2="630" y2="92" stroke="#86b86b" stroke-width="3"/>
+          <text x="466" y="122" fill="#b7d8a3">USB-A to Micro-USB data cable</text>
+
+          <rect x="14" y="160" width="852" height="138" rx="10" fill="#1a1510" stroke="#4a3d2e" stroke-width="1.5"/>
+          <text x="28" y="183" font-weight="700" fill="#e0a445">3B. Dual-Port Option: Pico-PIO-USB + USB-A Female Breakout on GP16 / GP17</text>
+
+          <rect x="28" y="198" width="142" height="84" rx="8" fill="#2e2315" stroke="#e0a445"/>
+          <text x="38" y="224" font-weight="700" fill="#f3cf88">5 V USB Power</text>
+          <text x="38" y="244" fill="#f5deb0">or Desktop PC</text>
+          <text x="38" y="264" fill="#b5a48f">&rarr; Pico Micro-USB</text>
+
+          <rect x="206" y="194" width="206" height="92" rx="8" fill="#1e2519" stroke="#86b86b" stroke-width="1.6"/>
+          <text x="218" y="215" font-weight="700" fill="#eef5e8">Pico W / Pico 2 W</text>
+          <text x="218" y="234" fill="#f2b2a6">VBUS (Pin 40) &rarr; 5 V</text>
+          <text x="218" y="250" fill="#e5be7d">GP16 (Pin 21) &rarr; 22 &Omega; &rarr; D+</text>
+          <text x="218" y="266" fill="#b7d8a3">GP17 (Pin 22) &rarr; 22 &Omega; &rarr; D&minus;</text>
+          <text x="218" y="281" fill="#dfd4c5">GND  (Pin 38) &rarr; GND</text>
+
+          <rect x="454" y="206" width="140" height="68" rx="8" fill="#261f17" stroke="#c98a3b" stroke-width="1.6"/>
+          <text x="466" y="230" font-weight="700" fill="#f5ead9">USB-A Socket</text>
+          <text x="466" y="248" fill="#e5be7d">4-pin breakout</text>
+          <text x="466" y="264" fill="#b5a48f">(VBUS, D&minus;, D+, GND)</text>
+
+          <rect x="630" y="198" width="220" height="84" rx="8" fill="#211b14" stroke="#8a7256" stroke-width="1.8"/>
+          <text x="644" y="220" font-weight="700" fill="#f7efe2">FNIRSI DPS-150P</text>
+          <text x="644" y="242" fill="#b7d8a3">PC port &larr; USB data cable</text>
+          <text x="644" y="264" fill="#f3cf88">PD/DC IN &larr; 5&ndash;30 V PSU!</text>
+
+          <line x1="170" y1="240" x2="206" y2="240" stroke="#e0a445" stroke-width="2.8"/>
+          <line x1="412" y1="240" x2="454" y2="240" stroke="#c98a3b" stroke-width="2.8"/>
+          <line x1="594" y1="240" x2="630" y2="240" stroke="#86b86b" stroke-width="3"/>
+        </svg>
+        <figcaption><strong>Pico W &rarr; DPS-150P USB-Host options:</strong> <strong>3A</strong> uses an off-the-shelf powered Micro-USB OTG Y-cable; <strong>3B</strong> keeps the Pico's native Micro-USB port free and adds a second USB-A Host port on <code>GP16</code>/<code>GP17</code> via <code>22 &Omega;</code> series resistors.</figcaption>
+      </figure>
+
+      <h3 id="wiring-esp32-otg">4. Zero-Solder ESP32-S3 Native USB-C OTG Wireless Bridge (Bluetooth LE &amp; Wi-Fi)</h3>
+      <p>The <strong><code>firmware/esp32-otg-bridge/</code></strong> ESP-IDF firmware turns a compact <strong>ESP32-S3</strong> board into a wireless <strong>Bluetooth 5 LE (Nordic UART Service <code>Firefly-ESP-XXXX</code>)</strong> and <strong>Wi-Fi WebSocket (<code>ws://192.168.4.1/ws?token=...</code>)</strong> bridge for the <strong>FNIRSI DPS-150 / DPS-150P</strong>, Keithley 2401, Keysight E3640A, Riden RD6006, and PicoSwitch &mdash; with <strong>zero soldering</strong> using only the board's installed USB-C port and a standard <strong>USB-C OTG Power-Splitter Y-cable</strong>.</p>
+      <p class="callout caution"><strong>Important board requirement (Native USB vs UART-Bridge):</strong> USB-OTG Host requires the ESP32-S3's internal USB PHY on <strong><code>GPIO19</code> (<code>D&minus;</code>) / <code>GPIO20</code> (<code>D+</code>)</strong>. Single-port boards that wire their USB connector through a <code>CP2102</code> / <code>CH340</code> UART bridge IC are device-only and cannot act as a USB Host without soldering. Pick any single-USB-C <strong>native-USB ESP32-S3</strong> board (4 MB+ flash): <strong>Seeed XIAO ESP32S3</strong>, <strong>Waveshare ESP32-S3-Zero</strong>, <strong>ESP32-S3 SuperMini</strong>, <strong>Adafruit QT Py ESP32-S3</strong>, or dual-port <strong>ESP32-S3-DevKitC-1</strong> (using the port labeled <code>USB</code>). To re-flash a single-port board later, hold <strong><code>BOOT</code> (<code>GPIO0</code>)</strong> during power-up to enter ROM download / safe Device mode.</p>
+      <figure class="wiring-diagram">
+        <svg viewBox="0 0 880 230" role="img" aria-label="Zero-solder ESP32-S3 native USB-C OTG wireless bridge to FNIRSI DPS-150P">
+          <rect x="16" y="22" width="215" height="82" rx="8" fill="#1e2419" stroke="#86b86b" stroke-width="1.6"/>
+          <text x="28" y="46" font-weight="700" fill="#f5ead9">ESP32-S3 (Native USB-C)</text>
+          <text x="28" y="66" fill="#b7d8a3">XIAO / S3-Zero / SuperMini</text>
+          <text x="28" y="84" fill="#e5be7d">BLE: Firefly-ESP-XXXX</text>
+          <text x="28" y="98" fill="#b8a58e">Wi-Fi: /status &amp; /ws?token=...</text>
+
+          <rect x="16" y="128" width="215" height="78" rx="8" fill="#241d15" stroke="#c98a3b" stroke-width="1.5"/>
+          <text x="28" y="152" font-weight="700" fill="#f5ead9">5 V USB Power Brick / Bank</text>
+          <text x="28" y="172" fill="#e5be7d">Feeds 5 V VBUS into Y-cable</text>
+          <text x="28" y="190" fill="#b8a58e">(powers ESP32-S3 + USB Host bus)</text>
+
+          <rect x="296" y="62" width="236" height="96" rx="8" fill="#261f17" stroke="#e0a445" stroke-width="1.7"/>
+          <text x="310" y="88" font-weight="700" fill="#f5ead9">USB-C OTG Power-Splitter</text>
+          <text x="310" y="108" fill="#f3cf88">Y-Cable (zero soldering)</text>
+          <text x="310" y="128" fill="#b8a58e">&bull; USB-C Male &rarr; ESP32-S3 (GPIO19/20)</text>
+          <text x="310" y="146" fill="#b8a58e">&bull; USB-A Female &rarr; PSU data cable</text>
+
+          <rect x="608" y="34" width="252" height="154" rx="8" fill="#211b14" stroke="#8a7256" stroke-width="1.8"/>
+          <text x="624" y="60" font-weight="700" fill="#f7efe2">FNIRSI DPS-150 / DPS-150P</text>
+          <text x="624" y="86" fill="#b7d8a3">Micro-USB PC &larr; USB-A data cable</text>
+          <text x="624" y="110" fill="#f3cf88">PD / DC IN &larr; 5&ndash;30 V USB-PD / DC</text>
+          <text x="624" y="134" fill="#e5be7d">OUT+ / OUT&minus; &rarr; DUT (0&ndash;30 V, 5 A)</text>
+          <text x="624" y="160" fill="#b8a58e">Link-loss failsafe: auto 0 V + OFF</text>
+
+          <line x1="231" y1="68" x2="296" y2="92" stroke="#86b86b" stroke-width="3"/>
+          <line x1="231" y1="165" x2="296" y2="132" stroke="#e0a445" stroke-width="3"/>
+          <line x1="532" y1="108" x2="608" y2="84" stroke="#86b86b" stroke-width="3"/>
+        </svg>
+        <figcaption><strong>Zero-solder ESP32-S3 OTG setup:</strong> plug the USB-C OTG splitter's host plug into a native-USB ESP32-S3, feed 5 V into its power leg, and connect the DPS-150P <code>PC</code> port to its USB-A socket (while feeding 5&ndash;30 V to DPS-150P <code>PD / DC IN</code>). In Firefly, choose <strong>Connection link &rarr; Bluetooth LE (ESP32-S3 OTG / Pico W)</strong> or <strong>Wi-Fi (WebSocket)</strong>.</figcaption>
+      </figure>
+    </section>
+
+    <section id="case-study" class="panel">
+      <h2>Case Study: Yellow LED with series resistor</h2>
+      <p>Every image and curve below comes from real lock-in acquisitions on a <strong>yellow LED wired in series with an ~83.5 &Omega; current-limiting resistor</strong>, modulated at <strong>0.1 Hz for 10 cycles (100 s)</strong> with a USB-controlled FNIRSI DPS-150P and T2S+ thermal camera. Both runs are bundled offline under <strong>Saved measurements &rarr; Use saved examples</strong> so you can interactively inspect ROI stretching, phase gating, and cycle WebM export without hardware connected.</p>
+      <ul>
+        <li><strong>Setup:</strong> 25 fps raw capture, 50% duty square-wave voltage modulation (<code>V_target</code> / <code>0 V</code>), shutter flat-field + 1 s unpowered cold baseline, 20 mA current compliance ceiling.</li>
+        <li><strong>Side-by-side 512&times;192 lossless tiles:</strong> top row shows <strong>3.0 V (40.75 mW ON)</strong> amplitude/SNR and cold/phase maps; bottom row shows <strong>2.0 V (~3.74 mW ON)</strong> first on the exact same linear scale and then stretched 8&times; (`0&ndash;1.5 ADC`) to reveal the noise boundary.</li>
+        <li><strong>Key takeaway:</strong> on diode and CMOS loads, operating right at the turn-on knee (2.0 V) Starves current (`1.92 mA`, `SNR 4.03`), whereas `3.0 V / 20 mA` drives `13.83 mA` safely into the series-resistor regime and produces a `SNR 130.1` hotspot in 100 s.</li>
+      </ul>
+      <div id="case-study-gallery" aria-live="polite"><p>Loading case-study tiles&hellip;</p></div>
+
+      <h3 id="case-analysis">Quantitative analysis of the Yellow LED runs</h3>
+      <p>All four graphs below are rendered directly from <code>led-study/analysis.json</code> extracted from the bundled float32 lock-in map stacks and pre-run DPS-150P 21-point electrical sweep.</p>
+
+      <figure>
+        <div id="led-iv-power" class="chart"></div>
+        <div class="legend"><span style="--color:#86b86b">Measured current (mA)</span><span style="--color:#e0a445">Measured ON power (mW)</span></div>
+        <figcaption><strong>Measured 21-point I-V &amp; P-V curve:</strong> terminal current remains sub-microamp up to 1.5 V, crosses the yellow GaAsP/AlGaInP forward knee near <strong>1.75&ndash;1.95 V</strong>, and climbs linearly above 2.0 V with a two-wire differential slope of ~<strong>83.5 &Omega;</strong> to <strong>13.83 mA / 40.75 mW</strong> at 2.95 V.</figcaption>
+      </figure>
+
+      <figure>
+        <div id="led-spatial-profile" class="chart"></div>
+        <div class="legend"><span style="--color:#e0a445">3.0 V setpoint (40.75 mW ON)</span><span style="--color:#c97a63">2.0 V setpoint (~3.74 mW ON)</span></div>
+        <figcaption><strong>Measured spatial cross-section (row y = 73):</strong> horizontal lock-in amplitude profile centered on peak pixel <code>(81, 73)</code>. At 3.0 V the hotspot rises sharply to <strong>11.53 ADC</strong> with a ~9 px full-width at half-maximum; at 2.0 V the same row barely emerges to <strong>0.40 ADC</strong> above the ~0.15 ADC Rayleigh noise floor.</figcaption>
+      </figure>
+
+      <figure>
+        <div id="led-cycle-wave" class="chart"></div>
+        <div class="legend"><span style="--color:#e0a445">3.0 V hotspot core (81, 73)</span><span style="--color:#86b86b">3.0 V diffusive halo (+5 px)</span><span style="--color:#c97a63">2.0 V hotspot core</span></div>
+        <figcaption><strong>Measured fundamental thermal cycle (0.1 Hz, 10 s period):</strong> reconstructed periodic swing <code>I sin(&phi;) &minus; Q cos(&phi;)</code>. Heating is ON from 0&deg; to 180&deg; and OFF from 180&deg; to 360&deg;; the hotspot core peaks near 136&deg; (<strong>+45.7&deg; phase lag</strong> behind the fundamental of the square wave), while the diffusive halo 5 pixels away is attenuated and delayed further in phase.</figcaption>
+      </figure>
+
+      <figure>
+        <div id="led-snr-hist" class="chart"></div>
+        <div class="legend"><span style="--color:#e0a445">3.0 V run (323 px &ge; SNR 10)</span><span style="--color:#c97a63">2.0 V run (0 px &ge; SNR 10)</span></div>
+        <figcaption><strong>Measured sensor-wide SNR histogram (49,152 pixels):</strong> unheated background pixels cluster below SNR 4 in both runs, while the 3.0 V run produces a long high-confidence tail of <strong>649 pixels above SNR 6</strong> and <strong>323 pixels above SNR 10</strong> (peaking at SNR 130.1).</figcaption>
+      </figure>
+
+      <details>
+        <summary>Exact measured I-V sweep and lock-in summary tables</summary>
+        <div id="led-profile-table" class="table-scroll"></div>
+        <div id="led-iv-table" class="table-scroll"></div>
+      </details>
+      <noscript><p>Graphs and data tables require JavaScript. Summary measurements and equations remain readable without scripts.</p></noscript>
+    </section>
+
+    <section id="physics" class="panel">
+      <h2>3. Physical principle: tag the heating with a known frequency</h2>
+      <p><strong>Infrared Lock-in Thermography (IR-LIT)</strong> detects the component of surface emission that repeats synchronously with electrical heating. Instead of trying to see a tiny DC temperature rise against a drifting background, it deliberately modulates DUT power and extracts the response at the modulation frequency in every pixel. Static scene contrast and most unrelated temporal noise are rejected; interference at the same frequency is not.</p>
+      <div class="equation">
+        P(t) = P<sub>ON</sub> q(t), &nbsp;q(t) &isin; {0, 1}, &nbsp;D = &frac12;<br>
+        P(t) = P<sub>ON</sub>/2 + (2P<sub>ON</sub>/&pi;)[sin(&omega;t) + sin(3&omega;t)/3 + &hellip;], &nbsp;&omega; = 2&pi;f<br>
+        <small>Ideal square-wave power begins with the ON half-cycle at t = 0. The lock-in extracts the fundamental, whose peak power amplitude is 2P<sub>ON</sub>/&pi;, not P<sub>ON</sub>. Electrical and thermal transients can depart from this ideal.</small>
+      </div>
+      <p>The surface response depends on heat flow through the PCB, component, contacts and surrounding air. A useful introductory model is a lumped thermal resistance R<sub>th</sub> and heat capacity C<sub>th</sub>:</p>
+      <div class="equation">
+        C<sub>th</sub> d&Delta;T/dt + &Delta;T/R<sub>th</sub> = P(t), &nbsp;&tau; = R<sub>th</sub>C<sub>th</sub><br>
+        H(&omega;) = R<sub>th</sub>/(1 + j&omega;&tau;)<br>
+        A<sub>T</sub> = (2P<sub>ON</sub>/&pi;) R<sub>th</sub>/&radic;(1 + (&omega;&tau;)<sup>2</sup>), &nbsp;
+        &phi; = atan(&omega;&tau;)
+      </div>
+      <p>Here R<sub>th</sub> has units K/W, C<sub>th</sub> J/K, &tau; seconds and A<sub>T</sub> kelvin. Real multilayer heat flow is not a single time constant. In a homogeneous diffusion approximation, the thermal diffusion length is:</p>
+      <div class="equation">
+        &rho;c<sub>p</sub> &part;T/&part;t = &nabla;&middot;(k&nabla;T) + q&#x2034; &nbsp;<small>(heat equation, volumetric source q&#x2034; in W/m&sup3;)</small><br>
+        &mu; = &radic;(&alpha;/(&pi;f)), &nbsp;&alpha; = k/(&rho;c<sub>p</sub>)<br>
+        <small>&alpha; is thermal diffusivity in m&sup2;/s, k conductivity in W/(m K), &rho; density in kg/m&sup3;, c<sub>p</sub> heat capacity in J/(kg K). Higher frequency reduces the distance heat propagates per cycle.</small>
+      </div>
+      <figure>
+        <div id="waveform" class="chart"></div>
+        <div class="legend"><span style="--color:#e0a445">Normalized electrical power</span><span style="--color:#86b86b">Normalized first-order temperature</span></div>
+        <figcaption><strong>Illustration, not measured data:</strong> two cycles at 0.1 Hz with an arbitrary &tau; = 1.5 s. The temperature rises and decays rather than tracking the square wave instantly; its fundamental lags the excitation.</figcaption>
+      </figure>
+      <p>The camera senses emitted and reflected radiation, not electrical loss directly. Emissivity, reflections, viewing angle, focus, pixel fill factor and working distance change the measured response. Phase can be less sensitive to multiplicative emissivity than amplitude at adequate SNR, but it is not immune to mixed sources or timing error.</p>
+    </section>
+
+    <section id="instrumentation" class="panel">
+      <h2>4. The implemented signal chain</h2>
+      <ol class="flow">
+        <li><strong>Excite</strong><small>WebSerial / SCPI / DPS-150P: target voltage / 0 V, 50% duty</small></li>
+        <li><strong>Heat flows</strong><small>Electrical dissipation becomes a spatially delayed surface response</small></li>
+        <li><strong>Capture</strong><small>T2S+ thermal stream at ~25 fps with uniform reference subtraction</small></li>
+        <li><strong>Fit</strong><small>Rust/WebAssembly: streaming DC + drift + sine + cosine regression</small></li>
+        <li><strong>Evaluate</strong><small>Amplitude, phase, SNR, ROI stretch, and looping WebM cycle export</small></li>
+      </ol>
+      <h3>Electrical excitation &amp; local front-panel restoration</h3>
+      <p>Firefly checks source availability immediately when you select a power supply and drives Keithley 2401, Keysight E3640A, FNIRSI DPS-150P, Riden RD6006, and PicoSwitch directly from the browser over WebSerial (or local bridge when present). During a run the source is bounded by your target voltage and compliance ceiling (default <strong>3.0 V / 20 mA</strong>). At completion or abort, Firefly returns the output to 0 V, verifies output OFF, and sends the instrument's local-unlock sequence (e.g. <code>:SYST:LOC</code> or session close) so physical front-panel buttons work again immediately.</p>
+      <h3>FNIRSI DPS-150 / DPS-150P bench characterization (verified with industry-standard SMU)</h3>
+      <p>The <a href="dps150.html" target="_blank" rel="noopener">standalone DPS-150P WebSerial curve tracer</a> and Firefly's <code>dps150</code> source driver were characterized on hardware (DPS-150P HW V1.0 / FW V1.6, 20.1 V USB-PD input) against an industry-standard SMU across a 10.03 &Omega; 50 W resistor, active sink loads, and a 100 &mu;F capacitor:</p>
+      <div class="table-scroll"><table>
+        <caption>FNIRSI DPS-150P switching speed, accuracy, measurement limits, and long-term stability.</caption>
+        <thead><tr><th>Test</th><th>Condition</th><th>Result</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Rise / fall (<code>set_voltage</code> 0 &harr; 5 V)</td><td>No-load / 10.03 &Omega; / 200 mA sink</td><td>13.7 / 53.7 ms (no-load); 13.7 / 15.6 ms (10 &Omega;); 12.7 / 12.7 ms (sink)</td><td>USB readback bracket 5.1&ndash;8.7 ms; discharges to ~0.001 V</td></tr>
+          <tr><td>Rise / fall (<code>output</code> OFF &harr; ON @ 5 V)</td><td>No-load</td><td>13.7 ms rise / 50.8 ms fall</td><td>USB readback bracket 6.5&ndash;7.7 ms; +8.9 mV overshoot</td></tr>
+          <tr><td>Voltage accuracy (no-load)</td><td>2 &ndash; 18 V, 0 A</td><td>+1.9 to +9.4 mV (DPS &minus; SMU)</td><td>2-wire lead drop under load ~0.324 &Omega; &times; I</td></tr>
+          <tr><td>Current readback accuracy</td><td>0 &ndash; 900 mA (2 &ndash; 18 V)</td><td>+0.08 to +0.41 mA (&le;10 mA); &minus;0.91 to &minus;1.55 mA (50&ndash;900 mA)</td><td>Within FNIRSI &le;0.1% + 5 mA spec</td></tr>
+          <tr><td>High-ohmic resistance (up to ~1 M&Omega;)</td><td>840 k&Omega; @ 20.1 V, N = 200</td><td>R = 828.2 k&Omega; (24.271 &plusmn; 0.015 &mu;A)</td><td>Resistance measurements up to ~1 M&Omega; are possible (15 nA RMS noise)</td></tr>
+          <tr><td>Open-circuit noise floor</td><td>0 &ndash; 20 V, leads disconnected</td><td>mean 5.7 nA, std 17.1 nA, peak 95 nA</td><td>t = 0.46; curve tracer flags open circuits below 0.30 &mu;A or t &lt; 3</td></tr>
+          <tr><td>Long-term stability (5.0 V / 0.5 A)</td><td>60 s into 10.03 &Omega; (N = 164)</td><td>std 0.069 mV, p2p 0.477 mV, drift +0.065 mV/min</td><td>DPS I std 0.21 mA (p2p 1.16 mA); Temp 27.5 &rarr; 28.0 &deg;C</td></tr>
+          <tr><td>Long-term stability (10.0 V / 1.0 A)</td><td>30 s into 10.03 &Omega; (N = 82)</td><td>std 0.099 mV, p2p 0.507 mV, drift &minus;0.152 mV/min</td><td>DPS I std 0.25 mA (p2p 1.23 mA); Temp 28.0 &rarr; 28.4 &deg;C</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Camera transport &amp; Rust/WebAssembly engine</h3>
+      <p>The T2S+_A2 (USB 3474:6002) streams <strong>256 &times; 196 at 25 fps</strong> (192 image rows plus four metadata rows). Firefly's compiled <strong>Rust/WebAssembly</strong> engine (<code>firefly_wasm.wasm</code>) performs frame unpacking, uniform flat-field subtraction, streaming 4-parameter least-squares lock-in accumulation, colormap LUT rendering, lossless PNG encoding, and compressed float32 map serialization directly in the browser with zero server requirement.</p>
+    </section>
+
+    <section id="calibration" class="panel">
+      <h2>5. Calibration, cold reference and drift are different operations</h2>
+      <h3>Uniform / shutter reference: spatial offset correction</h3>
+      <p>Averaging <strong>25 uniform frames</strong> (against a closed shutter, lens cap, or defocused uniform sheet) removes fixed spatial offset pattern across the microbolometer array:</p>
+      <div class="equation">
+        S&#772;<sub>i</sub> = (1/M) &Sigma;<sub>m=1&hellip;M</sub> S<sub>i,m</sub>, &nbsp;M = 25<br>
+        x<sub>display,i</sub>(t) = x<sub>raw,i</sub>(t) &minus; S&#772;<sub>i</sub> + mean(S&#772;)<br>
+        &sigma;<sub>mean</sub> = &sigma;<sub>frame</sub>/&radic;M &nbsp;<small>(independent stationary noise only)</small>
+      </div>
+      <h3>Cold reference: unpowered scene baseline</h3>
+      <p>With excitation OFF, the camera integrates an unpowered scene baseline (<code>C&#772;<sub>raw,i</sub></code>) before starting square-wave modulation:</p>
+      <div class="equation">y<sub>i</sub>(t) = x<sub>raw,i</sub>(t) &minus; C&#772;<sub>raw,i</sub></div>
+      <h3>Reference integration time: Fast vs Low noise</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Averaging</th><th>1 s (25 frames)</th><th>2 s</th><th>4 s (100)</th><th>6 s</th><th>10 s</th><th>16 s</th></tr></thead>
+        <tbody>
+          <tr><td>Shutter, settled (&gt;60 s after close), ADC</td><td>0.45</td><td>0.35</td><td>0.29</td><td>0.28</td><td>0.31</td><td>0.44</td></tr>
+          <tr><td>Scene, settled, ADC</td><td>0.45</td><td>0.35</td><td>0.29</td><td>0.27</td><td>0.26</td><td>0.30</td></tr>
+        </tbody>
+      </table></div>
+      <p class="callout caution"><strong>Calibration note:</strong> microbolometers exhibit slow nonstationary shutter and focal-plane drift during warm-up. Renew uniform and cold references before low-power runs rather than relying on stale baselines.</p>
+    </section>
+
+    <section id="mathematics" class="panel">
+      <h2>6. Per-pixel lock-in extraction: the equations implemented</h2>
+      <p>For each pixel, the Rust/WASM accumulator fits all acquired samples at their monotonic timestamps using a 4-term linear model (DC offset, linear drift, sine, and cosine):</p>
+      <div class="equation">
+        y<sub>n</sub> = c + d(t<sub>n</sub>/T) + a sin(&omega;t<sub>n</sub>) + b cos(&omega;t<sub>n</sub>) + &epsilon;<sub>n</sub><br>
+        X<sub>n</sub> = [1, t<sub>n</sub>/T, sin(&omega;t<sub>n</sub>), cos(&omega;t<sub>n</sub>)]<br>
+        &beta;&#770; = (X<sup>T</sup>X)<sup>&minus;1</sup>X<sup>T</sup>y, &nbsp;&beta; = [c, d, a, b]<sup>T</sup>
+      </div>
+      <div class="equation">
+        A = &radic;(a<sup>2</sup> + b<sup>2</sup>), &nbsp;
+        &phi; = atan2(&minus;b, a) &times; 180/&pi;<br>
+        y<sub>fundamental</sub>(t) = A sin(&omega;t &minus; &phi;), &nbsp;
+        I = a, &nbsp;Q = &minus;b<br>
+        <small>Positive phase lag follows the heating reference. A is peak fundamental amplitude, not peak-to-peak (2A).</small>
+      </div>
+      <h3>Residual and pixel uncertainty</h3>
+      <div class="equation">
+        s<sup>2</sup> = &Sigma;(y<sub>n</sub> &minus; (X&beta;&#770;)<sub>n</sub>)<sup>2</sup>/(N &minus; 4), &nbsp;
+        Cov(&beta;&#770;) = s<sup>2</sup>(X<sup>T</sup>X)<sup>&minus;1</sup><br>
+        &sigma;<sub>A</sub><sup>2</sup> &asymp; (a<sup>2</sup>C<sub>aa</sub> + b<sup>2</sup>C<sub>bb</sub> + 2abC<sub>ab</sub>)/A<sup>2</sup>, &nbsp;
+        SNR<sub>pixel</sub> = A/&sigma;<sub>A</sub><br>
+        <small>C is the coefficient covariance matrix. Phase is masked where pixel SNR is below threshold because angle estimates become unstable near zero amplitude.</small>
+      </div>
+    </section>
+
+    <section id="uncertainty" class="panel">
+      <h2>7. Detection criteria &amp; why averaging eventually meets a floor</h2>
+      <p>Delete-block jackknife refitting over complete modulation cycles guards ROI uncertainty against slow temporal correlation:</p>
+      <div class="equation">
+        u<sub>(&minus;k)</sub> = [a<sub>(&minus;k)</sub>, b<sub>(&minus;k)</sub>]<sup>T</sup>, &nbsp;
+        u&#772; = (1/K) &Sigma;<sub>k</sub>u<sub>(&minus;k)</sub><br>
+        C<sub>J</sub> = ((K &minus; 1)/K) &Sigma;<sub>k</sub>(u<sub>(&minus;k)</sub> &minus; u&#772;)(u<sub>(&minus;k)</sub> &minus; u&#772;)<sup>T</sup><br>
+        e = [a, b]<sup>T</sup>/A, &nbsp;&sigma;<sub>A,J</sub> = &radic;(e<sup>T</sup>C<sub>J</sub>e), &nbsp;SNR<sub>block</sub> = A/&sigma;<sub>A,J</sub>
+      </div>
+      <div class="equation">
+        A<sub>trial</sub> &gt; max(A<sub>dark controls</sub>) + 3&sigma;<sub>A,J,trial</sub><br>
+        R<sub>phase</sub> = |(1/m) &Sigma;<sub>r=1&hellip;m</sub> exp(j&phi;<sub>r</sub>)| &ge; cos(22.5&deg;)
+      </div>
+      <div class="equation">
+        SNR &prop; P<sub>ON</sub>&radic;t, &nbsp;
+        P<sub>min</sub> &prop; 1/&radic;t &nbsp;<small>(linear response, independent stationary noise only)</small><br>
+        &sigma;<sub>effective</sub><sup>2</sup>(t) &asymp; K<sub>noise</sub>/t + &sigma;<sub>floor</sub><sup>2</sup>
+      </div>
+      <figure>
+        <div id="integration-model" class="chart"></div>
+        <div class="legend"><span style="--color:#86b86b">Ideal independent noise</span><span style="--color:#e0a445">Illustrative stationary noise floor</span></div>
+        <figcaption><strong>Illustration, not measured data:</strong> normalized uncertainty relative to five minutes. Independent noise halves from 5 to 20 minutes, whereas a nonzero drift or convection floor limits asymptotic gain.</figcaption>
+      </figure>
+    </section>
+
+    <section id="timing" class="panel">
+      <h2>8. Timing, sampling and phase accuracy</h2>
+      <div class="equation">
+        N<sub>frames/cycle</sub> &asymp; 25/f, &nbsp;&delta;&phi;[degrees] = 360 f &delta;t<br>
+        <small>At f = 0.1 Hz, 30 ms of transport/settling uncertainty corresponds to 1.08&deg;; at 5 Hz it grows to 54&deg;.</small>
+      </div>
+      <div class="table-scroll"><table>
+        <caption>Nominal 25 fps sampling density across modulation frequencies.</caption>
+        <thead><tr><th>Frequency</th><th>Frames/cycle</th><th>30 ms timing skew in degrees</th><th>Practical regime</th></tr></thead>
+        <tbody>
+          <tr><td>0.05 Hz</td><td>500</td><td>0.54&deg;</td><td>Maximum thermal swing; widest lateral spreading</td></tr>
+          <tr><td>0.1 Hz</td><td>250</td><td>1.08&deg;</td><td>Recommended general-purpose lock-in setting</td></tr>
+          <tr><td>0.2 Hz</td><td>125</td><td>2.16&deg;</td><td>Sharper lateral confinement on PCBs</td></tr>
+          <tr><td>0.5 Hz</td><td>50</td><td>5.40&deg;</td><td>Fast localization for &ge;20 mW hotspots</td></tr>
+          <tr><td>1 Hz</td><td>25</td><td>10.80&deg;</td><td>Strong shorts; phase increasingly transport-delayed</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="workflow" class="panel">
+      <h2>9. Reproducible workflow, saved maps and looping WebM export</h2>
+      <ol>
+        <li><strong>Connect &amp; calibrate:</strong> connect the IR camera, capture a uniform reference (lens cap or defocused sheet), and focus the sample in Easy or Advanced mode.</li>
+        <li><strong>Select &amp; verify supply:</strong> pick your excitation source in Advanced mode; Firefly immediately checks whether the supply is reachable right beside the All-in-one button.</li>
+        <li><strong>Run All-in-one lock-in:</strong> enter a sample name (e.g. <code>Broken PCB</code>), verify <code>3.0 V / 20 mA</code> (or your DUT limits), and run electrical I-V check + cold baseline + harmonic integration + automatic local-control release.</li>
+        <li><strong>Evaluate &amp; share:</strong> adjust amplitude/phase ROI stretch, play the <strong>Reconstructed fundamental cycle</strong>, and click <strong>Export cycle WebM</strong> to save a self-contained looping thermal wave animation alongside lossless PNG/PDF/ZIP reports.</li>
+      </ol>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Artifact</th><th>Engineering purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>maps.f32.gz</code> (<code>FFM1</code>)</td><td>Gzipped little-endian float32 stack of all 9 lock-in bands (cold, delta, amplitude, phase, inphase, quadrature, noise, snr, drift).</td></tr>
+          <tr><td><code>example.json</code> / <code>summary.json</code></td><td>Excitation settings, electrical I-V trace, sample count, and timing diagnostics.</td></tr>
+          <tr><td><code>cycle-*.webm</code></td><td>Looping VP9/VP8 WebM video of the reconstructed fundamental wave <code>I sin(&phi;) &minus; Q cos(&phi;)</code> over 0&deg;&ndash;360&deg;.</td></tr>
+          <tr><td><code>overlay.png</code> / <code>report.pdf</code></td><td>Lossless composite overlay image and self-contained inspection report.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="references" class="panel">
+      <h2>10. Implementation references</h2>
+      <p>Core browser modules: <code>rust-wasm/</code> &rarr; <code>web/wasm/firefly_wasm.wasm</code> (streaming harmonic regression, colormaps, lossless PNG &amp; float32 map codec), <code>web/drivers/</code> (WebSerial &amp; BLE drivers for Keithley 2401, DPS-150P, E3640A, RD6006, and PicoSwitch), <code>web/overlay.js</code> (non-destructive amplitude/phase display), and <code>web/phase-cycle.js</code> (fundamental wave player &amp; WebM exporter).</p>
+      <ul>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API" target="_blank" rel="noopener">MDN Web Serial API</a> &mdash; direct browser instrument control over USB CDC / RS-232 adapters.</li>
+        <li><a href="https://webassembly.org/" target="_blank" rel="noopener">WebAssembly</a> &mdash; deterministic native-speed per-pixel harmonic fitting in the browser.</li>
+      </ul>
+    </section>
+    <footer>Firefly engineering guide &middot; Yellow LED with series resistor case study &middot; local dependency-free SVG graphs &middot; zero hardware actions on load.</footer>
+  </main>
+</body>
+</html>
