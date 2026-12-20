@@ -129,10 +129,44 @@ function status(message, live = false) {
   $("status").classList.toggle("live", live);
 }
 
+const BRIDGE_NOTE_DISMISSED_KEY = "firefly.dismissBridgeNote";
+
+function syncBridgeBrowserNote() {
+  const note = $("bridge-browser-note");
+  if (!note) return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(BRIDGE_NOTE_DISMISSED_KEY) === "true"; } catch { /* ignore */ }
+  note.hidden = !(backend === false && !backendMismatch && !dismissed);
+}
+
+function syncTransportAvailability() {
+  const nativeOption = $("transport")?.querySelector('option[value="native"]');
+  if (!nativeOption) return;
+  if (backend === false) {
+    nativeOption.disabled = true;
+    nativeOption.textContent = "WASM (16bit lossless — local bridge required)";
+    if ($("transport").value === "native") {
+      $("transport").value = "browser";
+      transportNote();
+    }
+  } else if (backend === true) {
+    nativeOption.disabled = false;
+    nativeOption.textContent = "WASM (16bit lossless)";
+    let savedTransport = null;
+    try { savedTransport = localStorage.getItem("irlit.transport"); } catch { /* ignore */ }
+    if (!savedTransport && !running && $("transport").value === "browser") {
+      $("transport").value = "native";
+      transportNote();
+    }
+  }
+  syncBridgeBrowserNote();
+}
+
 function controls() {
   $("connect").disabled = busy || running || lockinActive || backendMismatch;
   $("stop").disabled = busy || !running;
-  $("calibrate").disabled = busy || !running || lockinActive;
+  $("calibrate").hidden = backend === false;
+  $("calibrate").disabled = busy || !running || lockinActive || backend === false;
   $("snapshot").disabled = !latest;
   $("transport").disabled = busy || running || lockinActive;
   $("camera").disabled = busy || running || $("transport").value !== "browser";
@@ -335,11 +369,10 @@ async function connect({throwOnError = false} = {}) {
   try {
     backend = await backendAvailable;
     const requestedVirtual = document.body.dataset.demo === "true" || $("transport").value === "virtual";
-    // Easy mode hides the selector: lossless 16-bit raw when available, otherwise the webcam, unless Demo Mode is active.
     if (requestedVirtual) {
       $("transport").value = "virtual";
-    } else if (easyMode() || !backend) {
-      $("transport").value = backend ? "native" : "browser";
+    } else if (!backend) {
+      $("transport").value = "browser";
     }
     await stop();
     // Windows releases an exclusive capture handle asynchronously after track.stop().
@@ -1064,9 +1097,14 @@ $("reference-show").addEventListener("click", () => {
   $("reference-view-dialog").showModal();
 });
 $("reference-view-close").addEventListener("click", () => $("reference-view-dialog").close());
-backendAvailable.then((present) => { backend = present; controls(); });
+$("bridge-browser-note-dismiss")?.addEventListener("click", () => {
+  try { localStorage.setItem(BRIDGE_NOTE_DISMISSED_KEY, "true"); } catch { /* ignore */ }
+  syncBridgeBrowserNote();
+});
+backendAvailable.then((present) => { backend = present; syncTransportAvailability(); controls(); });
 backendStatus.then((state) => {
   backendMismatch = !!state?.available && !state.compatible;
+  syncBridgeBrowserNote();
   controls();
 });
 window.addEventListener("lockin-active", (event) => {

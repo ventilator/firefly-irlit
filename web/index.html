@@ -53,8 +53,8 @@
       <aside>
         <section class="panel">
           <p class="eyebrow"><span>ACQUISITION</span><details class="help-tip"><summary aria-label="Image quality and reference details">?</summary><div class="help-popover"><p id="transport-note">Browser captures the webcam directly via UVC.</p><p id="quality-note"></p></div></details></p>
-          <p id="backend-note" class="note" hidden></p><label for="transport" data-advanced>Image Quality</label>
-          <select id="transport" data-advanced><option value="browser">Webcam (8bit lossy)</option><option value="native">WASM (16bit lossless)</option><option value="virtual">Virtual PCB camera (Demo)</option></select>
+          <p id="backend-note" class="note" hidden></p><div id="bridge-browser-note" class="bridge-note" role="note" hidden><span><strong>No local bridge detected:</strong> 16-bit lossless shutter calibration requires the optional local bridge. For the highest browser-only capture quality, use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> (desktop), <strong>Safari</strong> (iPadOS 17+ USB-C), or <strong>Chrome</strong> (Android USB-C OTG).</span><button id="bridge-browser-note-dismiss" class="bridge-note-dismiss" type="button" aria-label="Dismiss browser recommendation">&times;</button></div><label for="transport">Image Quality</label>
+          <select id="transport"><option value="browser">Webcam (8bit lossy)</option><option value="native">WASM (16bit lossless)</option><option value="virtual">Virtual PCB camera (Demo)</option></select>
           <label for="camera" data-advanced>Webcam device</label>
           <select id="camera" data-advanced><option value="">Detect on connect</option></select>
           <label for="li-examples" data-advanced>Saved examples</label>
@@ -65,7 +65,7 @@
           <button id="connect" class="primary">Connect camera</button><div id="browser-reference-group" hidden><button id="browser-reference">Capture reference</button><button id="reference-show" disabled>Show reference image</button><p id="reference-note" class="note" role="status">A uniform reference is required. Fit a lens cap or fill the view with defocused white paper before capture.</p></div>
           <label for="quality" data-advanced>Reference quality</label>
           <select id="quality" data-advanced><option value="fast">Fast (1 s shutter, 1 s cold)</option><option value="lowNoise">Low noise (4 s shutter, 4 s cold)</option></select>
-          <div class="button-row"><button id="calibrate" data-advanced disabled>Recalibrate</button><button id="stop" disabled>Disconnect</button><button id="restart-backend" data-advanced data-backend-only title="Reset local hardware bridge (releases camera and turns output off)">Reset bridge</button></div>
+          <div class="button-row"><button id="calibrate" disabled>Recalibrate</button><button id="stop" disabled>Disconnect</button><button id="restart-backend" data-advanced data-backend-only title="Reset local hardware bridge (releases camera and turns output off)">Reset bridge</button></div>
         </section>
         <section class="panel">
           <p class="eyebrow"><span>DISPLAY</span><details class="help-tip"><summary aria-label="Display processing notes">?</summary><div class="help-popover"><p>Live averaging, palette, auto-range and 3&times;3 filtering affect display only; Record Image and lock-in evaluate raw frames independently.</p></div></details></p>

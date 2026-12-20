@@ -1,6 +1,6 @@
 # Firefly
 
-**[Launch Firefly Web App (GitHub Pages)](https://ventilator.github.io/firefly-irlit/)** · **[Standalone DPS-150P Curve Tracer](https://ventilator.github.io/firefly-irlit/dps150.html)** · **[Engineering Guide](https://ventilator.github.io/firefly-irlit/info.html)**
+**[Launch Firefly Web App](https://infrared.venti.blue/)** · **[Standalone DPS-150P Curve Tracer](https://infrared.venti.blue/dps150.html)** · **[Engineering Guide](https://infrared.venti.blue/info.html)**
 
 *Runs directly in your browser with zero installation — try **Demo Mode** or the bundled **Yellow LED** examples immediately without hardware.*
 
@@ -66,6 +66,14 @@ Firefly opens in **Easy** mode on first visit and remembers your last selected t
   - **Without the Python backend (Windows and Linux Chrome/Edge):** Runs full lock-in thermography in a `Float64Array` Web Worker, controls serial/wireless excitation sources directly via **WebSerial**, **ESP32-S3 USB-OTG (BLE / Wi-Fi)**, or **Pico W WebSocket**, evaluates bundled `/examples/*` or uploaded `.f32.gz` files offline, and exports `.f32.gz` map stacks, lossless `.webp` overlays, and looping **WebM** phase-cycle animations.
   - **With the Python backend:** Adds lossless 16-bit camera transport (`dshow` on Windows, `v4l2` on Linux), camera shutter NUC calibration, PyVISA USB-TMC support (`EDU36311A`), **MP4** phase-cycle export, and persistent `output/` session folders.
 - **Android USB-C OTG mode (phones and tablets):** Connect the T2S+ camera to the USB-C port and open Firefly in Chrome for Android. Firefly decodes `256x192` or `256x196` UVC streams via WebCodecs (`NV12`/`I420`) or a universal 2D canvas luminance fallback, captures a 25-frame uniform flat-field reference (stored in IndexedDB per camera and pixel format), and enables live integration, multi-second frame recording, and lossless WebP / `.f32.gz` downloads without the vendor app.
+
+### Recommended Browsers
+
+- **Desktop (Windows / Linux / macOS) — Google Chrome or Microsoft Edge (recommended):** Full WebCodecs UVC plane decoding (`NV12`/`I420`) for higher browser-only image quality, plus **WebSerial** and **Web Bluetooth** for direct USB and wireless power-supply control.
+- **USB-C iPad (iPadOS 17+) — Safari:** Native USB-C UVC camera capture and Rust/WASM lock-in evaluation; pair with the ESP32-S3 or Pico W Wi-Fi bridge for wireless excitation control.
+- **Android (USB-C OTG) — Google Chrome** (e.g. LineageOS 24 with `ExternalCameraProvider`): Supports WebCodecs UVC capture and Web Bluetooth / Wi-Fi wireless bridges.
+- **Note on Firefox:** Firefox works for offline `.f32.gz` / Demo Mode evaluation, but lacks WebSerial, Web Bluetooth, and raw WebCodecs camera planes, so Chrome or Edge is recommended for live hardware use.
+- **Optional local bridge:** Running `web_server.py` (or the standalone Windows executable) unlocks **WASM (16bit lossless)** YUY2 sensor capture and automatic **internal camera shutter calibration** in both Easy Mode and Advanced Mode (no lens cap required).
 
 ## Demo Mode (No Hardware)
 

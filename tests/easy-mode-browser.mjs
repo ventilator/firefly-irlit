@@ -125,10 +125,12 @@ try {
   assert.equal(await evaluate('document.getElementById("mode-easy").getAttribute("aria-selected")'), "true");
   assert.equal(await evaluate('document.querySelector(".brand-description").textContent'), "Record thermal images from T2+ cameras, optionally with lock-in thermography.");
   assert.equal(await evaluate('document.body.textContent.includes("See the invisible.") || document.body.textContent.includes("THERMAL LAB")'), false);
-  for (const selector of ["#connect", "#stop", "#palette", "#rotation", "#flip-vertical", "#snapshot", "#record-image", "#live-average", "#live-size", "#thermal-frame-area, .image-area"]) {
+  for (const selector of ["#connect", "#stop", "#transport", "#calibrate", "#palette", "#rotation", "#flip-vertical", "#snapshot", "#record-image", "#live-average", "#live-size", "#thermal-frame-area, .image-area"]) {
     assert.ok(await visible(selector), `${selector} should be visible in Easy mode`);
   }
-  for (const selector of [".lockin-section", "#transport", "#camera", "#calibrate", "#restart-backend", "#gain-low", "#li-examples", "#preview-mode"]) {
+  assert.equal(await evaluate('document.getElementById("transport").value'), "native", "Easy mode with local bridge should default to WASM (16bit lossless)");
+  assert.equal(await visible("#bridge-browser-note"), false, "Browser recommendation note should stay hidden when local bridge is present");
+  for (const selector of [".lockin-section", "#camera", "#restart-backend", "#gain-low", "#li-examples", "#preview-mode"]) {
     assert.equal(await visible(selector), false, `${selector} should be hidden in Easy mode`);
   }
   assert.equal(await evaluate('document.getElementById("record-image").disabled'), true, "Record needs live frames");
@@ -427,6 +429,14 @@ try {
   assert.equal(await evaluate("document.body.dataset.mode"), "easy");
   assert.equal(await evaluate('document.getElementById("mode-advanced").disabled'), false);
   assert.equal(await visible("#backend-note"), false, "No Python backend banner on static Rust WASM host");
+  assert.equal(await visible("#transport"), true, "Image Quality selector should be visible in Easy mode on static host");
+  assert.equal(await evaluate('document.querySelector("#transport option[value=native]").disabled'), true, "WASM 16-bit bridge option should be disabled when local bridge is absent");
+  assert.equal(await visible("#calibrate"), false, "Bridge shutter Recalibrate button should be hidden when local bridge is absent");
+  assert.equal(await visible("#bridge-browser-note"), true, "Dismissible browser recommendation note should appear when local bridge is absent");
+  assert.match(await evaluate('document.getElementById("bridge-browser-note").textContent'), /Chrome.*Edge/i);
+  await click("bridge-browser-note-dismiss");
+  assert.equal(await visible("#bridge-browser-note"), false, "Dismissing browser recommendation note should hide it immediately");
+  assert.equal(await evaluate('localStorage.getItem("firefly.dismissBridgeNote")'), "true", "Dismissal should persist in localStorage");
   assert.equal(await evaluate('document.querySelector(".backend-download")'), null, "Legacy Python download box removed");
   assert.equal(await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()'), "#14100b", "Warm dark earth theme");
   assert.ok(await visible("#connect"));
