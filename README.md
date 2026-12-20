@@ -1,17 +1,87 @@
 # Firefly
 
-**[Launch Firefly Web App](https://infrared.venti.blue/)** · **[Standalone DPS-150P Curve Tracer](https://infrared.venti.blue/dps150.html)** · **[Engineering Guide](https://infrared.venti.blue/info.html)**
+**Try it out in your browser. Bring your own camera:** **[https://infrared.venti.blue/](https://infrared.venti.blue/)**
 
-*Runs directly in your browser with zero installation — try **Demo Mode** or the bundled **Yellow LED** examples immediately without hardware.*
+# Introduction
 
-Current application version: **0.4**.
+Lock In Thermography in your browser. After the idea was first presented to the public at WICMP 2025 and 39c3 2025, vibe coding arrived, which let me make huge jumps towards completion of the project after many years:
+
+<p align="center">
+  <img src="docs/guide/t2s-plus-camera.webp" alt="InfiRay T2S+ 256x192 USB-C Macro Thermal Camera" width="240" />
+</p>
+
+I bought one of these smartphone USB-C thermal cameras 2 years ago. With the help of the very talented people cited above, some physics knowledge, and a lot of vibe coding, I was able to build my own lock-in thermography system. Usually these systems cost large six-figure sums of money. In this repo you get it for less than 500 money units (with, of course, somewhat limited thermal and spatial resolution).
+
+The original app for this camera was banned from the Play Store—but as the camera behaves a bit like a normal webcam, you can get away with a pure browser implementation. You can unlock full thermal resolution and convenience with an optional agent you run alongside on your OS. Without it, it's still possible to connect to serial- and Bluetooth-based power supplies.
+
+To use it, you need one of these cameras and a programmable power supply (you can even get away with an I/O port of a microcontroller to start). I recommend the FNIRSI DPS-150 / DPS-150P as it's USB-C PD powered, cheap, and has a serial interface. The images below show a wireless setup where I use an ESP as a USB host, which relays control commands via Web Bluetooth. All thanks to vibe coding, this project could be completed after many years of experimenting and can now be used at my local repair café or for any other electrical localization needs.
+
+![Repair café example: pinpointing a shorted SMD ceramic capacitor (C34) on a smart LED light PCB using thermal imaging](docs/guide/repair-cafe-hue-light.webp)
+*Repair café fault localization: optical vs. thermal view pinpointing a shorted SMD capacitor (`C34`) on a Hue light PCB.*
+
+### 39C3 Lightning Talk — Find Hot Devices for Cheap (Video & Slides)
+
+[![39C3 Lightning Talk — Find Hot Devices for Cheap (DE, WebM video)](docs/39c3/39c3-talk-thumbnail.webp)](https://infrared.venti.blue/39c3/39c3-irlit-talk-de.webm)
+
+- **Watch Video (DE, WebM):** [Play in browser (`infrared.venti.blue`)](https://infrared.venti.blue/39c3/39c3-irlit-talk-de.webm) · [Repository file (`docs/39c3/39c3-irlit-talk-de.webm`)](docs/39c3/39c3-irlit-talk-de.webm)
+- **Slides (PDF):** [Find Hot Devices for Cheap — 39C3 Lightning Talk (`docs/39c3/find-hot-devices-for-cheap-39c3-lightning-talk.pdf`)](docs/39c3/find-hot-devices-for-cheap-39c3-lightning-talk.pdf)
+
+Firefly is a derived from [smicbee/IRLIT-Py-Thermal](https://github.com/smicbee/IRLIT-Py-Thermal), retaining upstream T2L/T2S+ and T3S camera driver attributions (Christoph Mair, DiminDDL, Angel-1024).
+
+# More Text
+
+Note: The text below is LLM generated slop.
 
 Firefly is a web application for **Infrared Lock-in Thermography (IR-LIT)** with the T2S+ USB infrared camera.
 It runs in two configurations:
-1. **Zero-install browser mode (Rust WebAssembly `firefly_wasm.wasm`, 52.4 KiB gzipped)** on **Windows/Linux/macOS Chrome & Edge**, **Android Chrome (`USB-C OTG`)**, and **iPadOS 17+ Safari (`USB-C`, Easy Mode 8-bit viewer)** with WebRTC UVC camera capture, a pure-Rust `wasm32-unknown-unknown` Web Worker lock-in & codec engine, direct **WebSerial** or wireless **ESP32-S3 USB-OTG (BLE / Wi-Fi)** and **Raspberry Pi Pico W / Pico 2 W (Wi-Fi WebSocket)** excitation bridges, and native `.f32.gz` + lossless `.webp`/`.png` files.
-2. **Optional native Rust Local Camera Bridge (`firefly-bridge`, ~700 KB standalone executable, zero Python/FFmpeg)** on **Windows (Media Foundation + DirectShow)**, **Linux (V4L2)**, and **macOS (AVFoundation)** for lossless 16-bit `YUY2`/`YUYV` sensor capture and automatic internal mechanical shutter flat-field calibration. Running it once registers the `firefly://` custom URI scheme so Chrome/Edge at **`https://infrared.venti.blue/`** can launch and connect to it directly over `http://127.0.0.1:8765`.
-
+1. **Zero-install browser mode** on **Windows/Linux/macOS Chrome & Edge**, **Android Chrome (`USB-C OTG`)**, and **iPadOS 17+ Safari (`USB-C`, Easy Mode 8-bit viewer)** with WebRTC UVC camera capture, Web Worker lock-in & codec engine, direct **WebSerial** or wireless **ESP32-S3 USB-OTG (BLE / Wi-Fi)** and **Raspberry Pi Pico W / Pico 2 W (Wi-Fi WebSocket)** excitation bridges.
+2. **Optional native Rust Local Camera Bridge** on **Windows (Media Foundation + DirectShow)**, **Linux (V4L2)**, and **macOS (AVFoundation)** for lossless 16-bit `YUY2`/`YUYV` sensor capture and automatic internal mechanical shutter flat-field calibration.
 It also includes a standalone WebSerial power supply, curve tracer, capacitance meter, and time-series recorder (`web/dps150.html`) that works without a camera.
+
+## Hardware Setup & Quick-Start Tutorial
+
+### 1. Hardware Setup Overview
+
+Firefly works with just a **T2S+ USB infrared camera** for Easy Mode thermal imaging, or with a compact portable bench (camera + programmable power supply + optional ESP32-S3 Bluetooth bridge) for full **Lock-in Thermography (IR-LIT)**:
+
+| Portable Lock-in Thermography Setup | Live Acquisition & Camera Close-Up |
+| :---: | :---: |
+| ![Portable Firefly hardware setup showing USB battery, ESP32-S3 bridge, FNIRSI DPS-150P programmable power supply, DUT, and T2S+ infrared camera on a tripod](docs/guide/hardware.webp) | ![Live 3 V lock-in acquisition on the DUT with hot spot visible in Firefly and close-up of the tripod-mounted T2S+ camera](docs/guide/image-acquisition.webp) |
+| **Setup overview:** USB power bank (**Battery**), wireless **ESP32-S3** bridge (**ESP**), **FNIRSI DPS-150P** programmable power supply, **DUT** test board, and **T2S+** infrared camera on a mini tripod. | **Live acquisition:** Power supply driving the **DUT** at **3 V (`13.86 mA`, `40 mW`)**, revealing the **Hot Spot** live in Firefly; close-up of the tripod-mounted **T2S+ Camera** (right). |
+
+| Optical vs. Lock-in Thermography Overlay | Zero-Install In-Browser Decoding (iPadOS Safari) |
+| :---: | :---: |
+| ![Side-by-side comparison of normal optical camera view and infrared lock-in thermography overlay pinpointing the hot spot at the series resistor](docs/guide/comparison-optical-infrared.webp) | ![Firefly running directly in iPadOS Safari via USB-C decoding live body heat from two fingers without any native app](docs/guide/in-browser-decoding.webp) |
+| **Optical vs. IR-LIT:** Normal visible-light view of the PCB (top) compared with the infrared cold reference + lock-in amplitude overlay (bottom), pinpointing the **hot spot at the resistor**. | **In-browser decoding:** Plug the T2S+ into a USB-C iPad (Safari, iPadOS 17+), Android phone (Chrome), or desktop browser — no app install required for live thermal viewing. |
+
+### 2. Step-by-Step Browser Configuration
+
+1. **Allow camera access (`T2S+`)** — Open Firefly, click **Connect camera**, select **`T2S+`** in the browser permission dialog, and click **Allow**.
+   *(Tip: The browser's native preview shows bright green static because the T2S+ packs raw 16-bit sensor words into a YUY2 video stream — Firefly decodes this automatically.)*
+
+   ![Browser camera permission dialog with T2S+_A2 selected and raw YUY2 green preview](docs/guide/step-1-allow-camera.webp)
+   *Step 1 — Select your T2S+ camera and click **Allow**.*
+
+2. **Uniformity (flat-field) calibration** — In zero-install browser mode, hold the lens cap (or a uniform, defocused room-temperature surface) directly in front of the lens and click **Capture reference**. Firefly averages 25 frames, removes fixed-pattern noise, and saves the reference locally on your device.
+   *(Optional: If you run the native Rust **`firefly-bridge`** on desktop, Firefly uses the camera's internal mechanical shutter automatically — no lens cap needed.)*
+
+   ![Firefly Easy Mode live view after uniformity flat-field reference capture showing clean thermal noise floor and saved reference note](docs/guide/step-2-uniformity-calibration.webp)
+   *Step 2 — Uniformity calibration removes fixed-pattern noise; remove the lens cap once saved and click **Record Image** or switch to **Advanced** mode.*
+
+3. **Optional: Connect a programmable power supply (Lock-in mode)** — Switch to the **Advanced** tab, choose your **Excitation source** (e.g. `FNIRSI DPS-150 / DPS-150P`) and **Connection link** (**USB WebSerial** or **Bluetooth LE (`ESP32-S3 OTG`)**), and pair your device (e.g. `Firefly-ESP-xxxx`).
+
+   ![Browser Web Bluetooth pairing dialog showing Firefly-ESP-6D46 ready to pair](docs/guide/step-3-bluetooth-power-supply.webp)
+   *Step 3 — Pair your wireless **ESP32-S3** Bluetooth bridge (or select a USB WebSerial port) to enable automated lock-in excitation.*
+
+4. **Run lock-in acquisition & inspect the result maps** — Set voltage, current limit, modulation frequency (e.g. `3 V`, `20 mA`, `0.1 Hz`, `10 cycles`), and click **All-in-one: cold / check / integrate**. Firefly performs the cold reference, electrical spot check, harmonic lock-in fit, and displays the animated fundamental cycle, interactive Amplitude & Phase overlays, 9 diagnostic maps, and live thermal waveform trace:
+
+   <details>
+   <summary><strong>Click to expand full Advanced Mode application walkthrough screenshot</strong></summary>
+
+   ![Full Firefly Advanced Mode application screenshot showing camera controls, lock-in setup, I-V check, reconstructed cycle, Amplitude/Phase overlays, 9 diagnostic maps, and thermal trace](docs/guide/step-4-application-overview.webp)
+   *Step 4 — Complete Advanced Mode workflow from live acquisition and electrical check to harmonic overlays, diagnostic maps, and thermal time trace.*
+
+   </details>
 
 ## Real Acquisition Example: Yellow LED with Series Resistor
 
@@ -29,6 +99,11 @@ Bundled under [`examples/yellow-led-3v/`](examples/yellow-led-3v/) and [`example
 
 ![Yellow LED 2.0 V turn-on knee stretched amplitude and SNR](web/led-study/tile-2v-stretched-snr.png)
 *2.0 V forward turn-on knee (`3.74 mW` ON power, `100 s` at `0.1 Hz`): contrast-stretched amplitude (left) and SNR map (right, peak SNR `7.81`).*
+
+## Software
+
+1. **Zero-install browser mode (Rust WebAssembly `firefly_wasm.wasm`, 52.4 KiB gzipped)** on **Windows/Linux/macOS Chrome & Edge**, **Android Chrome (`USB-C OTG`)**, and **iPadOS 17+ Safari (`USB-C`, Easy Mode 8-bit viewer)** with WebRTC UVC camera capture, a pure-Rust `wasm32-unknown-unknown` Web Worker lock-in & codec engine, direct **WebSerial** or wireless **ESP32-S3 USB-OTG (BLE / Wi-Fi)** and **Raspberry Pi Pico W / Pico 2 W (Wi-Fi WebSocket)** excitation bridges, and native `.f32.gz` + lossless `.webp`/`.png` files.
+2. **Optional native Rust Local Camera Bridge (`firefly-bridge`, ~700 KB standalone executable, zero Python/FFmpeg)** on **Windows (Media Foundation + DirectShow)**, **Linux (V4L2)**, and **macOS (AVFoundation)** for lossless 16-bit `YUY2`/`YUYV` sensor capture and automatic internal mechanical shutter flat-field calibration. Running it once registers the `firefly://` custom URI scheme so Chrome/Edge at **`https://infrared.venti.blue/`** can launch and connect to it directly over `http://127.0.0.1:8765`.
 
 ## Software Screenshots
 

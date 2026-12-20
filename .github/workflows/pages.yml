@@ -28,6 +28,7 @@ jobs:
           cp -r web/. _site/
           cp -r examples _site/examples
           cp -r firmware _site/firmware
+          cp -r docs/39c3 _site/39c3
           echo "infrared.venti.blue" > _site/CNAME
           touch _site/.nojekyll
       - name: Upload Pages artifact
