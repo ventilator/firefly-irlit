@@ -27,11 +27,11 @@ jobs:
             target: x86_64-unknown-linux-gnu
             bin: firefly-bridge
             asset: firefly-bridge-linux-x64
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             bin: firefly-bridge
             asset: firefly-bridge-macos-arm64
-          - os: macos-14
+          - os: macos-latest
             target: x86_64-apple-darwin
             bin: firefly-bridge
             asset: firefly-bridge-macos-x64
