@@ -424,7 +424,7 @@ try {
 
   // 5. Static host without backend: Easy mode has no backend traffic beyond probe; Advanced lazy-loads browser lock-in & .f32.gz.
   requests.length = 0;
-  await navigate(`${staticBase}/index.html`);
+  await navigate(`${staticBase}/index.html?nobridge=1`);
   assert.equal(await evaluate("document.body.dataset.backend"), "absent");
   assert.equal(await evaluate("document.body.dataset.mode"), "easy");
   assert.equal(await evaluate('document.getElementById("mode-advanced").disabled'), false);
@@ -558,7 +558,7 @@ try {
   await click("stop");
   // Reload tests actual persistence, rather than a reference left in JS memory.
   const injection = await send("Page.addScriptToEvaluateOnNewDocument", { source: fakeCamera });
-  await navigate(`${staticBase}/index.html?stored-reference`);
+  await navigate(`${staticBase}/index.html?stored-reference&nobridge=1`);
   await click("connect");
   await waitFor("window.thermalDiagnostics.frames > 0 || !!window.thermalDiagnostics.error");
   assert.equal(await evaluate("window.thermalDiagnostics.error"), null);

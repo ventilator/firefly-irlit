@@ -8,8 +8,8 @@ Current application version: **0.4**.
 
 Firefly is a web application for **Infrared Lock-in Thermography (IR-LIT)** with the T2S+ USB infrared camera.
 It runs in two configurations:
-1. **Zero-agent browser mode (Rust WebAssembly `firefly_wasm.wasm`, 52.4 KiB gzipped)** on **recent USB-C iPads (iPadOS 17+ Safari)**, **Windows/Linux browsers**, and **Android (`LineageOS 24` / `Google Pixel 8`)** with WebRTC UVC camera capture, a pure-Rust `wasm32-unknown-unknown` Web Worker lock-in & codec engine (with automatic JS fallback), WebSerial or wireless **ESP32-S3 USB-OTG (BLE / Wi-Fi)** and **Raspberry Pi Pico W / Pico 2 W (Wi-Fi WebSocket)** excitation bridges, and native `.f32.gz` + lossless `.webp`/`.png` files. See [`docs/rust-wasm-ios-feasibility.md`](docs/rust-wasm-ios-feasibility.md) for the platform capability matrix, benchmarks, and wireless bridge architecture.
-2. **Local Python backend mode** (Windows DirectShow or Linux V4L2) for lossless 16-bit `YUYV` scientific capture, hardware shutter commands, Server-Sent Events (`/api/lockin/events`), VISA instruments (`Keysight EDU36311A`), and Zarr debug archives.
+1. **Zero-install browser mode (Rust WebAssembly `firefly_wasm.wasm`, 52.4 KiB gzipped)** on **Windows/Linux/macOS Chrome & Edge**, **Android Chrome (`USB-C OTG`)**, and **iPadOS 17+ Safari (`USB-C`, Easy Mode 8-bit viewer)** with WebRTC UVC camera capture, a pure-Rust `wasm32-unknown-unknown` Web Worker lock-in & codec engine, direct **WebSerial** or wireless **ESP32-S3 USB-OTG (BLE / Wi-Fi)** and **Raspberry Pi Pico W / Pico 2 W (Wi-Fi WebSocket)** excitation bridges, and native `.f32.gz` + lossless `.webp`/`.png` files.
+2. **Optional native Rust Local Camera Bridge (`firefly-bridge`, ~700 KB standalone executable, zero Python/FFmpeg)** on **Windows (Media Foundation + DirectShow)**, **Linux (V4L2)**, and **macOS (AVFoundation)** for lossless 16-bit `YUY2`/`YUYV` sensor capture and automatic internal mechanical shutter flat-field calibration. Running it once registers the `firefly://` custom URI scheme so Chrome/Edge at **`https://infrared.venti.blue/`** can launch and connect to it directly over `http://127.0.0.1:8765`.
 
 It also includes a standalone WebSerial power supply, curve tracer, capacitance meter, and time-series recorder (`web/dps150.html`) that works without a camera.
 
@@ -61,19 +61,18 @@ Firefly opens in **Easy** mode on first visit and remembers your last selected t
 - **Live averaging** applies a rolling mean of 1 to 25 frames (default 3; 1 disables averaging). **Live integration (EWMA)** applies exponential frame integration (`alpha = 2 / (N + 1)`) for real-time noise reduction on handheld or USB-C setups. Display processing never alters recorded raw values.
 - Both views apply a 3x3 median filter by default to suppress isolated hot pixels.
 - Each image provides a **Fit / 1x / 2x / 4x / Full screen** size slider. Press `Esc` or click **Exit full screen** to exit full screen.
-- **Advanced mode** works both **with** and **without** the Python backend:
-  - **Image Quality selector:** Choose **`Webcam (8bit lossy)`** (browser WebRTC UVC), **`WASM (16bit lossless)`** / local backend lossless capture, or **`Virtual PCB camera (Demo)`**.
-  - **Without the Python backend (Windows and Linux Chrome/Edge):** Runs full lock-in thermography in a `Float64Array` Web Worker, controls serial/wireless excitation sources directly via **WebSerial**, **ESP32-S3 USB-OTG (BLE / Wi-Fi)**, or **Pico W WebSocket**, evaluates bundled `/examples/*` or uploaded `.f32.gz` files offline, and exports `.f32.gz` map stacks, lossless `.webp` overlays, and looping **WebM** phase-cycle animations.
-  - **With the Python backend:** Adds lossless 16-bit camera transport (`dshow` on Windows, `v4l2` on Linux), camera shutter NUC calibration, PyVISA USB-TMC support (`EDU36311A`), **MP4** phase-cycle export, and persistent `output/` session folders.
+- **Advanced mode** runs lock-in demodulation entirely in the browser's Rust/WASM Web Worker and works both **with** and **without** the local camera bridge:
+  - **Image Quality selector:** Choose **`Browser (8-bit WebRTC)`** (zero-install browser UVC), **`Local Bridge (16-bit + shutter)`** (lossless 16-bit YUY2 via `firefly-bridge` on `127.0.0.1:8765`), or **`Virtual PCB camera (Demo)`**.
+  - **Excitation & Evaluation:** Controls serial/wireless excitation sources directly via **WebSerial**, **ESP32-S3 USB-OTG (BLE / Wi-Fi)**, or **Pico W WebSocket**, evaluates bundled `/examples/*` or uploaded `.f32.gz` files offline, and exports `.f32.gz` map stacks, lossless `.webp`/`.png` overlays, and looping **WebM** phase-cycle animations.
 - **Android USB-C OTG mode (phones and tablets):** Connect the T2S+ camera to the USB-C port and open Firefly in Chrome for Android. Firefly decodes `256x192` or `256x196` UVC streams via WebCodecs (`NV12`/`I420`) or a universal 2D canvas luminance fallback, captures a 25-frame uniform flat-field reference (stored in IndexedDB per camera and pixel format), and enables live integration, multi-second frame recording, and lossless WebP / `.f32.gz` downloads without the vendor app.
 
-### Recommended Browsers
+### Recommended Browsers & Local Bridge
 
-- **Desktop (Windows / Linux / macOS) — Google Chrome or Microsoft Edge (recommended):** Full WebCodecs UVC plane decoding (`NV12`/`I420`) for higher browser-only image quality, plus **WebSerial** and **Web Bluetooth** for direct USB and wireless power-supply control.
-- **USB-C iPad (iPadOS 17+) — Safari:** Native USB-C UVC camera capture and Rust/WASM lock-in evaluation; pair with the ESP32-S3 or Pico W Wi-Fi bridge for wireless excitation control.
+- **Desktop (Windows / Linux / macOS) — Google Chrome or Microsoft Edge (recommended):** Full WebCodecs UVC plane decoding (`NV12`/`I420`), **WebSerial** and **Web Bluetooth** for direct USB and wireless power-supply control, plus one-click connection to **`firefly-bridge`** (`127.0.0.1:8765`) for lossless 16-bit YUY2 capture and automatic shutter calibration.
+- **USB-C iPad (iPadOS 17+) — Safari (Easy Mode 8-bit viewer):** Supports USB-C UVC 8-bit camera capture and offline `.f32.gz` / Demo Mode viewing. Safari on iPadOS does not support WebSerial, Web Bluetooth, or `ws://` from `https://`, so desktop Chrome/Edge is required for live hardware lock-in control.
 - **Android (USB-C OTG) — Google Chrome** (e.g. LineageOS 24 with `ExternalCameraProvider`): Supports WebCodecs UVC capture and Web Bluetooth / Wi-Fi wireless bridges.
 - **Note on Firefox:** Firefox works for offline `.f32.gz` / Demo Mode evaluation, but lacks WebSerial, Web Bluetooth, and raw WebCodecs camera planes, so Chrome or Edge is recommended for live hardware use.
-- **Optional local bridge:** Running `web_server.py` (or the standalone Windows executable) unlocks **WASM (16bit lossless)** YUY2 sensor capture and automatic **internal camera shutter calibration** in both Easy Mode and Advanced Mode (no lens cap required).
+- **Optional Local Camera Bridge (`firefly-bridge`):** Download the single-file binary for Windows, Linux, or macOS from GitHub Releases and run it once. It automatically registers the `firefly://` URI handler so clicking **Launch Bridge** inside Firefly starts `firefly-bridge` on `127.0.0.1:8765` and unlocks **Local Bridge (16-bit + shutter)** in both Easy Mode and Advanced Mode (no lens cap required).
 
 ## Demo Mode (No Hardware)
 
@@ -84,51 +83,21 @@ Click **Demo Mode** in the top header of `index.html` or `dps150.html` to run th
 - **Virtual Power Supply (`3.3 V`, `10 mA`):** Drives a simulated `330 Ohm` PCB load (`33 mW` ON power) and routes frames and electrical telemetry through the real live-view, frame-integration, Web Worker / Python lock-in, and curve-tracer pipelines.
 - **Non-Destructive Simulation Watermark:** Renders a `"SIMULATED DEMO"` badge on live, recorded, and lock-in canvases, exported `.webp` and `.mp4` files, HTML reports, and electrical / I-V / capacitance plots while keeping raw float32 `.f32.gz` maps unmodified.
 
-## Run from Source (Windows and Linux)
+## Run Local Bridge from Source (Rust)
 
-Requirements: Python 3.12+, FFmpeg on `PATH` for lossless 16-bit backend camera capture, and Chrome or Edge for the UI.
-No Python backend or FFmpeg is required for browser-only mode, bundled example evaluation, Android USB-C live view, or `web/dps150.html`.
-
-### Windows (DirectShow)
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
-.\.venv\Scripts\python.exe web_server.py --camera-backend dshow
-```
-
-### Linux (V4L2)
-
-Ensure your user belongs to the `video` and `dialout` (or `uucp`) groups so V4L2 (`/dev/video*`) and WebSerial/serial ports (`/dev/ttyUSB*`, `/dev/ttyACM*`) are accessible:
+No Python, FFmpeg, or runtime dependencies are required. To build `firefly-bridge` locally from source (Windows, Linux, or macOS):
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-web.txt
-.venv/bin/python web_server.py --camera-backend v4l2
+cd rust-bridge
+cargo build --release
+./target/release/firefly-bridge --web-dir ../web
 ```
 
-1. Open **http://127.0.0.1:8765** in Chrome or Edge.
-2. Select a recording under **Use saved examples** (or click **Load .f32.gz** on any static host) to inspect overlays, ROIs, and palettes without hardware.
-3. Click **DPS-150P** (`dps150.html`) to control a FNIRSI DPS-150 / DPS-150P directly over WebSerial without a camera.
-4. Click **Guide** (`info.html`) for measured sensitivity and characterization tables.
+1. On first launch, `firefly-bridge` binds to **`http://127.0.0.1:8765`** (with CORS + Private Network Access enabled for `https://infrared.venti.blue/`) and registers the **`firefly://`** custom URI scheme for your user account.
+2. Open **`https://infrared.venti.blue/`** (or **`http://127.0.0.1:8765`**) in Chrome or Edge — Firefly automatically detects the running local bridge and enables **Local Bridge (16-bit + shutter)**.
+3. On subsequent visits to **`https://infrared.venti.blue/`**, click **Launch Bridge** in the UI to start `firefly-bridge` via `firefly://start` without opening a terminal.
 
-On Windows, double-click **`launch.cmd`** after one-time setup to start the Tk backend controller.
-Startup never connects hardware or enables output automatically.
-
-## Standalone Windows Build (Offline)
-
-On Windows with Python 3.12 and a redistributable FFmpeg package (keep `LICENSE` and `README.txt` next to `bin/`):
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv\Scripts\python.exe tools\build_windows.py --ffmpeg C:\ffmpeg\bin\ffmpeg.exe --ffmpeg-notices C:\ffmpeg
-$env:FIREFLY_EXE = (Resolve-Path dist\Firefly-0.4-Windows-x64.exe).Path
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_standalone.py
-```
-
-The build produces a single EXE and a `.sha256` checksum file.
-Measurements and logs persist under `%LOCALAPPDATA%\Firefly\output`.
-The EXE is not code-signed; follow your local software approval policy.
+Pre-built binaries for Windows (`x64`), Linux (`x64`), and macOS (`arm64` / `x64`) are published automatically on [GitHub Releases](https://github.com/ventilator/firefly-irlit/releases/latest).
 
 ## Excitation Sources
 

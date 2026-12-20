@@ -12,7 +12,7 @@ import { PhaseCycle } from "./phase-cycle.js";
 import { createRoiToolbar, decorateButton, decorateIconButton, decorateEyeCheckbox } from "./roi-toolbar.js";
 import { encodeF32Gz, canvasToLosslessImage } from "./f32-maps.js";
 import { FILE_MAP_NAMES } from "./lockin-math.js";
-import { HttpSseLockInTransport, BrowserWorkerLockInTransport } from "./lockin-transport.js";
+import { BrowserWorkerLockInTransport } from "./lockin-transport.js";
 import { drawSimulatedCanvasBadge, drawSimulatedPlotWatermarkCanvas, isSimulatedLockInState } from "./watermark.js";
 import { buildPcbColdScene } from "./virtual-bench.js";
 import { isWebBluetoothAvailable } from "./drivers/ble-serial-port.js";
@@ -56,11 +56,10 @@ const SOURCE_PROFILES = Object.fromEntries(
   Object.entries(catalogJson.sources).map(([key, entry]) => [key, catalogToUiProfile(entry)]),
 );
 
-const backendMode = !!window.fireflyBackend;
-const primaryTransport = backendMode
-  ? new HttpSseLockInTransport()
-  : new BrowserWorkerLockInTransport(SOURCE_PROFILES);
-let wirelessOverlayTransport = null;
+// Always run lock-in demodulation in the browser Rust/WASM Web Worker and drive instruments
+// directly over WebSerial, WebBluetooth, or Wi-Fi WebSocket.
+const backendMode = false;
+const primaryTransport = new BrowserWorkerLockInTransport(SOURCE_PROFILES);
 
 function isWirelessLinkSelected() {
   return $("li-source")?.value !== "virtual"
@@ -69,21 +68,7 @@ function isWirelessLinkSelected() {
 }
 
 function activeTransport() {
-  if (!backendMode || !isWirelessLinkSelected()) return primaryTransport;
-  if (!wirelessOverlayTransport) {
-    wirelessOverlayTransport = new BrowserWorkerLockInTransport(SOURCE_PROFILES);
-    wirelessOverlayTransport._autoloadAborted = true;
-    wirelessOverlayTransport.subscribe((nextState, err) => {
-      if (!isWirelessLinkSelected()) return;
-      if (err) {
-        $("li-error").textContent = formatConnectionError(err);
-        $("li-error").hidden = false;
-        return;
-      }
-      if (nextState) applyState(nextState);
-    });
-  }
-  return wirelessOverlayTransport;
+  return primaryTransport;
 }
 
 const electricalPlot = new ElectricalPlot($("li-electrical-plot"));

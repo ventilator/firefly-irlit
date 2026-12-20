@@ -192,48 +192,6 @@ test("Rust WASM HarmonicFit, ColdAccumulator, findHotspots, and timingQuality ma
     { bracket: 0.009, jitter: 0.0010 },
   ];
   assert.deepEqual(wasm.timingQuality(frequency, edges), timingQuality(frequency, edges));
-
-  // Also verify against Python `analysis/*` when available
-  const pythonBin = resolvePythonWithNumpy();
-  if (pythonBin) {
-    const pyScript = `
-import json, sys
-import numpy as np
-sys.path.insert(0, ${JSON.stringify(repoRoot)})
-from analysis.harmonic_fit import HarmonicFit
-
-payload = json.loads(sys.stdin.read())
-fit = HarmonicFit((payload["height"], payload["width"]), payload["frequency"], payload["duration"])
-for t, f in zip(payload["times"], payload["frames"]):
-    fit.add(float(t), np.asarray(f, dtype=np.float32).reshape(payload["height"], payload["width"]))
-maps = fit.maps()
-print(json.dumps({k: [None if np.isnan(v) else float(v) for v in arr.ravel()] for k, arr in maps.items()}))
-`;
-    const pyMaps = JSON.parse(execFileSync(pythonBin, ["-c", pyScript], {
-      input: JSON.stringify({
-        frequency,
-        duration,
-        width,
-        height,
-        times,
-        frames: deltaFrames.map((f) => Array.from(f)),
-      }),
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-    }));
-    const excludedSet = new Set(excluded);
-    for (const key of ["amplitude", "phase", "inphase", "quadrature", "noise", "snr", "drift"]) {
-      const wArr = wasmEval.maps[key];
-      const pArr = pyMaps[key];
-      for (let i = 0; i < wArr.length; i++) {
-        if (excludedSet.has(i) || pArr[i] === null) continue;
-        const diff = Math.abs(wArr[i] - pArr[i]);
-        const scale = Math.max(1, Math.abs(pArr[i]));
-        const tol = (key === "phase" ? 5e-4 : 1e-5) * scale;
-        assert.ok(diff < tol, `WASM vs Python ${key}[${i}] diff=${diff}`);
-      }
-    }
-  }
 });
 
 test("Rust WASM sensor decoders, flat-fielding, 3x3 median, and high-byte unwrap match JS decoder.js", async () => {

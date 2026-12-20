@@ -1,0 +1,98 @@
+name: Build & Release Firefly Local Bridge
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.4.1)"
+        required: true
+        default: "v0.4.1"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: firefly-bridge.exe
+            asset: firefly-bridge-windows-x64.exe
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin: firefly-bridge
+            asset: firefly-bridge-linux-x64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            bin: firefly-bridge
+            asset: firefly-bridge-macos-arm64
+          - os: macos-14
+            target: x86_64-apple-darwin
+            bin: firefly-bridge
+            asset: firefly-bridge-macos-x64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux V4L2 build headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libv4l-dev libclang-dev pkg-config
+
+      - name: Build firefly-bridge
+        working-directory: rust-bridge
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Stage release asset
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp "rust-bridge/target/${{ matrix.target }}/release/${{ matrix.bin }}" "release-assets/${{ matrix.asset }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: release-assets/${{ matrix.asset }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: "Firefly Local Bridge ${{ steps.tag.outputs.tag }}"
+          generate_release_notes: true
+          files: release-assets/*

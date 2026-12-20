@@ -1,5 +1,5 @@
 import { WIDTH, HEIGHT, CAPTURE_HEIGHT, VALID_CAPTURE_HEIGHTS, INFERNO as inferno, decodeVideoFrame, decodeLuminance8Bit, referenceForFormat, flatField, medianFilter, displayRange, unwrapHighByte, CHROMA_SUBSAMPLED } from "./decoder.js";
-import { backendAvailable, backendStatus } from "./backend.js";
+import { backendAvailable, backendStatus, apiUrl, reprobeBackend } from "./backend.js";
 import { FrameAccumulator } from "./integrate.js";
 import { loadReference, saveReference } from "./reference-store.js";
 import { canvasToLosslessImage } from "./f32-maps.js";
@@ -49,7 +49,7 @@ async function loadBadPixels(force = false) {
   if (!force && (badMask || performance.now() - badMaskTried < 2000)) return;
   badMaskTried = performance.now();
   try {
-    const response = await fetch("/api/badpixels");
+    const response = await fetch(apiUrl("/api/badpixels"));
     if (!response.ok) return;
     const mask = new Uint8Array(await response.arrayBuffer());
     if (mask.length !== WIDTH * HEIGHT) return;
@@ -115,7 +115,7 @@ const paletteLut = Array.from({length: 256}, (_, i) => {
 window.thermalDiagnostics = { transport: null, frames: 0, format: null, error: null };
 
 async function api(path, method = "POST", signal, body) {
-  const response = await fetch(path, body === undefined ? { method, signal }
+  const response = await fetch(apiUrl(path), body === undefined ? { method, signal }
     : { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!response.ok) {
     const detail = await response.json();
@@ -144,14 +144,14 @@ function syncTransportAvailability() {
   if (!nativeOption) return;
   if (backend === false) {
     nativeOption.disabled = true;
-    nativeOption.textContent = "WASM (16bit lossless — local bridge required)";
+    nativeOption.textContent = "Local Bridge (16-bit + shutter — not running)";
     if ($("transport").value === "native") {
       $("transport").value = "browser";
       transportNote();
     }
   } else if (backend === true) {
     nativeOption.disabled = false;
-    nativeOption.textContent = "WASM (16bit lossless)";
+    nativeOption.textContent = "Local Bridge (16-bit + shutter)";
     let savedTransport = null;
     try { savedTransport = localStorage.getItem("irlit.transport"); } catch { /* ignore */ }
     if (!savedTransport && !running && $("transport").value === "browser") {
@@ -454,7 +454,7 @@ async function connect({throwOnError = false} = {}) {
         throw new Error(`Select the T2S+ / USB thermal camera, not the integrated RGB camera.${hint}`);
       }
       browserCameraId = selected.deviceId;
-      const calibration = backend ? await (await api("/api/prepare")).json() : null;
+      const calibration = null;
       if (token !== generation) return;
       const calibrationBytes = calibration
         ? Uint8Array.from(atob(calibration.reference), (value) => value.charCodeAt(0)) : null;
@@ -886,8 +886,8 @@ function transportNote() {
   $("transport-note").textContent = mode === "virtual"
     ? "Simulated 256x192 PCB thermal stream (25 Hz, ~2.35 ADC noise, 2 hotspots with distinct thermal phase lags) coupled to Virtual PCB Supply."
     : mode === "native"
-      ? "WASM (16bit lossless) captures lossless 16-bit YUY2 sensor data with shutter flat-field subtraction."
-      : "Webcam (8bit lossy) captures the standard UVC stream directly in the browser. 8-bit tone-mapping/NV12 makes this an approximate preview, not radiometric data.";
+      ? "Local Bridge (firefly-bridge on 127.0.0.1:8765) captures lossless 16-bit YUY2 sensor data with automatic internal shutter flat-field subtraction."
+      : "Browser (8-bit WebRTC) captures the standard UVC stream directly in the browser without installing anything. 8-bit tone-mapping/NV12 makes this an approximate preview, not radiometric data.";
   controls();
 }
 
@@ -944,12 +944,12 @@ $("restart-backend").addEventListener("click", async () => {
   await delay(1500);
   for (let attempt = 0; attempt < 40; attempt++) {
     try {
-      if ((await fetch("/api/status")).ok) { location.reload(); return; }
+      if ((await fetch(apiUrl("/api/status"))).ok) { location.reload(); return; }
     } catch (error) { /* server still restarting */ }
     await delay(500);
   }
   $("restart-backend").disabled = false;
-  showError(new Error("Backend did not come back; use the Firefly control window or launch.cmd and check output/logs."));
+  showError(new Error("Local bridge did not respond; relaunch firefly-bridge or click Launch Bridge."));
 });
 $("transport").addEventListener("change", transportNote);
 for (const id of ["palette", "rotation", "transport"]) {
@@ -1011,7 +1011,7 @@ $("preview-mode").addEventListener("change", () => {
 for (const target of ["low", "high"]) $(`gain-${target}`).addEventListener("click", async () => {
   busy = true; controls();
   try {
-    const response = await fetch("/api/calibration/gain", {method:"POST", headers:{"Content-Type":"application/json"},
+    const response = await fetch(apiUrl("/api/calibration/gain"), {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({target, temperature:Number($(`gain-${target}-temperature`).value), uniform:$("gain-uniform").checked})});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
@@ -1028,7 +1028,7 @@ $("snapshot").addEventListener("click", () => {
 });
 window.addEventListener("pagehide", () => {
   releaseBrowser();
-  if (backend) navigator.sendBeacon("/api/stop");
+  if (backend) navigator.sendBeacon(apiUrl("/api/stop"));
 });
 $("browser-reference").addEventListener("click", referencePrompt);
 $("reference-dialog").addEventListener("cancel", event => {
@@ -1100,6 +1100,43 @@ $("reference-view-close").addEventListener("click", () => $("reference-view-dial
 $("bridge-browser-note-dismiss")?.addEventListener("click", () => {
   try { localStorage.setItem(BRIDGE_NOTE_DISMISSED_KEY, "true"); } catch { /* ignore */ }
   syncBridgeBrowserNote();
+});
+$("launch-bridge")?.addEventListener("click", async () => {
+  const btn = $("launch-bridge");
+  btn.disabled = true;
+  btn.textContent = "Launching...";
+  status("Launching local bridge...");
+  // Trigger custom URI handler without navigating away from the app
+  const link = document.createElement("a");
+  link.href = "firefly://start";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await delay(500);
+    const probe = await reprobeBackend(1000);
+    if (probe?.compatible) {
+      backend = true;
+      backendMismatch = false;
+      document.body.dataset.backend = "present";
+      window.fireflyBackend = true;
+      syncTransportAvailability();
+      if (!running) {
+        $("transport").value = "native";
+        transportNote();
+      }
+      controls();
+      status("Local bridge connected");
+      btn.disabled = false;
+      btn.textContent = "Launch Bridge";
+      return;
+    }
+  }
+  btn.disabled = false;
+  btn.textContent = "Launch Bridge";
+  status("Local bridge not detected — download & run it once to register firefly://");
 });
 backendAvailable.then((present) => { backend = present; syncTransportAvailability(); controls(); });
 backendStatus.then((state) => {

@@ -21,6 +21,7 @@ build/
 dist/
 *.spec
 rust-wasm/target/
+rust-bridge/target/
 .pio/
 firmware/esp32-otg-bridge/managed_components/
 firmware/esp32-otg-bridge/dependencies.lock
